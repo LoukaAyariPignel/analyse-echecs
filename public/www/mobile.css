@@ -35,8 +35,8 @@ body[data-tab="training"] .game-info, body[data-tab="settings"] .game-info { dis
 .tabs .tab.active .ti { filter: none; opacity: 1; }
 .tabs .tab:hover { background: transparent; }
 
-@media (max-width: 860px) {
-  :root { --bs: min(calc(100vw - 40px), 62vh); --panel-w: 100vw; }
+@media (max-width: 599px), (max-width: 860px) and (orientation: portrait), (max-width: 860px) and (min-height: 601px) {
+  :root { --bs: min(calc(100vw - 40px), 62vh); --panel-w: 100%; }
   .panel { height: auto; min-height: 50vh; border-radius: 0; background: var(--bg); }
   main { gap: 6px; }
 }
@@ -163,7 +163,7 @@ body.tr-full .tr-ex { gap: 10px; min-height: calc(100dvh - 20px - env(safe-area-
 .tr-bubble.good { box-shadow: inset 0 0 0 3px var(--green); }
 .tr-bubble.bad { box-shadow: inset 0 0 0 3px #ca3431; }
 
-.tr-board { position: relative; width: min(100vw, 70vh); height: auto; aspect-ratio: 1; flex: none; margin: 0 auto; display: grid;
+.tr-board { position: relative; width: min(100%, 70vh); height: auto; aspect-ratio: 1; flex: none; margin: 0 auto; display: grid;
   grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); --bs: min(100vw, 70vh); touch-action: none; }
 .tr-board .sq { position: relative; display: flex; align-items: center; justify-content: center; }
 .tr-board .pimg { width: 100%; height: 100%; pointer-events: none; }
@@ -319,7 +319,7 @@ body.rvm-step .rv-alt { display: block; }
 .sf-lic{margin-top:12px}
 
 /* ---------------- grand écran (ordinateur, tablette en paysage) : menu à gauche, contenu centré */
-@media (min-width: 861px) {
+@media (min-width: 861px), (min-width: 600px) and (orientation: landscape) and (max-height: 600px) {
   :root { --nav-w: 92px; --panel-w: clamp(340px, 30vw, 440px);
     --bs: min(calc(100vh - var(--hdr) - 64px - 2 * var(--player)), calc(100vw - var(--nav-w) - var(--panel-w) - 90px)); }
   body { padding-bottom: 0; padding-left: var(--nav-w); }
@@ -361,7 +361,7 @@ body.rvm-step .rv-alt { display: block; }
 .sf-btns button { padding: 12px 10px; font-size: 15px; min-height: 48px; }
 .sf-setting { display: flex; align-items: center; gap: 12px; justify-content: space-between; margin-bottom: 14px; }
 .sf-setting .btn { flex: none; }
-@media (min-width: 861px) { .tr-sticky { bottom: 16px; } }
+@media (min-width: 861px), (min-width: 600px) and (orientation: landscape) and (max-height: 600px) { .tr-sticky { bottom: 16px; } }
 
 /* ---------------- exercice : l'échiquier reste fixe au centre, quelle que soit la taille de la bulle */
 body.tr-full .tr-ex { display: grid; height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px); min-height: 0;
@@ -369,11 +369,11 @@ body.tr-full .tr-ex { display: grid; height: calc(100dvh - env(safe-area-inset-t
 body.tr-full .tr-ex > .tr-top { grid-row: 1; }
 body.tr-full .tr-ex > .tr-coach { grid-row: 2; min-height: 0; height: 100%; align-items: flex-end; overflow: hidden; }
 body.tr-full .tr-ex > .tr-coach .tr-bubble { max-height: 100%; overflow-y: auto; box-sizing: border-box; }
-body.tr-full .tr-ex > .tr-board { grid-row: 3; width: min(100vw, 58dvh); }
+body.tr-full .tr-ex > .tr-board { grid-row: 3; width: min(100%, 58dvh); }
 body.tr-full .tr-ex > .tr-moves { grid-row: 4; align-self: start; min-height: 0; overflow: hidden; }
 body.tr-full .tr-ex > .tr-prog { grid-row: 5; margin-top: 0; }
 body.tr-full .tr-ex > .tr-actions { grid-row: 6; }
-@media (min-width: 861px) { body.tr-full .tr-ex > .tr-board { width: min(560px, 58dvh); } }
+@media (min-width: 861px), (min-width: 600px) and (orientation: landscape) and (max-height: 600px) { body.tr-full .tr-ex > .tr-board { width: min(560px, 58dvh); } }
 /* ligne complète : liste des coups cliquable */
 .tr-moves .tr-mv { cursor: pointer; padding: 1px 3px; border-radius: 4px; }
 .tr-moves .tr-mv.next { opacity: .55; }
@@ -396,3 +396,42 @@ button.tr-line { background: transparent; border: 0; border-bottom: 1px solid #3
 .tr-line.tr-focus { outline: 2px solid #81b64c; }
 .tr-sticky { display: flex; flex-direction: column; gap: 8px; }
 .tr-act-wide { width: 100%; justify-content: center; padding: 10px; border-radius: 12px; background: var(--card); border: 1px solid #45423e; color: inherit; font-weight: 700; }
+/* L'animation d'apparition utilise « transform » : elle annulait le centrage du bouton fixe en bas (PC). */
+.tr-main > .tr-sticky { animation: none; }
+@media (min-width: 861px), (min-width: 600px) and (orientation: landscape) and (max-height: 600px) {
+  /* les 3 tuiles côte à côte au lieu d'un défilement horizontal coupé */
+  .tr-cards { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; margin: 0; padding: 0 0 4px; }
+  .tr-tile { flex: none; }
+}
+/* Écran d'exercice : la colonne ne doit pas s'élargir avec un long titre (petits téléphones : échiquier coupé). */
+body.tr-full .tr-ex { grid-template-columns: minmax(0, 1fr); }
+.tr-title { min-width: 0; }
+/* Téléphones peu hauts : échiquier un peu plus petit pour laisser la place à la bulle du coach. */
+body.tr-full .tr-ex > .tr-board { width: min(100%, 58dvh, calc(100dvh - 300px)); }
+@media (min-width: 861px), (min-width: 600px) and (orientation: landscape) and (max-height: 600px) { body.tr-full .tr-ex > .tr-board { width: min(560px, 58dvh, calc(100dvh - 300px)); } }
+@media (max-width: 380px) { .tr-prog-label { font-size: 14px; } }
+/* Exercice sur grand écran (PC, tablette, téléphone à l'horizontale) : échiquier à gauche, coach à droite. */
+@media (min-width: 861px), (min-width: 600px) and (orientation: landscape) and (max-height: 600px), (min-width: 600px) and (orientation: landscape) and (max-height: 600px) {
+  body.tr-full[data-tab="training"] .panel { width: min(1120px, 100%); }
+  body.tr-full #tab-training { max-width: 1120px; }
+  body.tr-full .tr-ex { grid-template-columns: auto minmax(240px, 380px); grid-template-rows: auto auto auto auto auto minmax(0, 1fr);
+    column-gap: 28px; justify-content: center; align-content: start; }
+  body.tr-full .tr-ex > .tr-top { grid-column: 1 / -1; grid-row: 1; }
+  body.tr-full .tr-ex > .tr-board { grid-column: 1; grid-row: 2 / -1; align-self: start;
+    width: min(620px, calc(100dvh - 90px), calc(100vw - 340px)); }
+  body.tr-full .tr-ex > .tr-coach { grid-column: 2; grid-row: 2; height: auto; max-height: 50dvh; align-items: flex-start; }
+  body.tr-full .tr-ex > .tr-coach .tr-bubble { max-height: 50dvh; }
+  body.tr-full .tr-ex > .tr-moves { grid-column: 2; grid-row: 3; max-height: 20dvh; }
+  body.tr-full .tr-ex > .tr-prog { grid-column: 2; grid-row: 4; padding: 0; }
+  body.tr-full .tr-ex > .tr-actions { grid-column: 2; grid-row: 5; }
+}
+.tr-main:has(.tr-sticky .tr-act-wide) { padding-bottom: 140px; }
+@media (min-width: 861px), (min-width: 600px) and (orientation: landscape) and (max-height: 600px) {
+  /* bilan sur grand écran : la barre du haut prend toute la ligne (sinon l'échiquier montait à côté d'elle) */
+  body.rvm-sum .rv-top, body.rvm-step .rv-top { max-width: 100%; flex: 0 0 100%; }
+  body.rvm-sum { --bs: min(calc(100dvh - 150px), calc(100vw - 560px), 820px); }
+  body.rvm-step { --bs: min(calc(100dvh - 250px), calc(100vw - 520px), 820px); }
+}
+@media (min-width: 600px) and (orientation: landscape) and (max-height: 600px) {
+  body.rvm-step { --bs: min(calc(100dvh - 150px), calc(100vw - 480px)); }
+}

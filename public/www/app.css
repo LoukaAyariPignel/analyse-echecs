@@ -165,7 +165,7 @@ main { flex: 1; min-height: 0; display: flex; justify-content: center; align-ite
 .switch:checked::after { transform: translateX(16px); }
 
 /* Petits écrans : on empile et on autorise le défilement. */
-@media (max-width: 860px) {
+@media (max-width: 599px), (max-width: 860px) and (orientation: portrait), (max-width: 860px) and (min-height: 601px) {
   :root { --panel-w: min(96vw, 560px); --bs: min(calc(96vw - 50px), 70vh); }
   body { overflow: auto; height: auto; }
   main { flex-direction: column; align-items: center; }
