@@ -6447,6 +6447,7 @@ function sanOf(uci, max = 12) {
   return out.join(" ") + (uci.length > max ? " \u2026" : "");
 }
 var sanFrSimple = (san) => san.replace(/N/g, "C").replace(/B/g, "F").replace(/R/g, "T").replace(/Q/g, "D").replace(/K/g, "R");
+var BOARD_ICON = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><rect x="2.5" y="2.5" width="19" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path fill="currentColor" d="M3.5 3.5h4.25v4.25H3.5zM12 3.5h4.25v4.25H12zM7.75 7.75H12V12H7.75zM16.25 7.75h4.25V12h-4.25zM3.5 12h4.25v4.25H3.5zM12 12h4.25v4.25H12zM7.75 16.25H12v4.25H7.75zM16.25 16.25h4.25v4.25h-4.25z"/></svg>';
 async function pickOpening() {
   const all = await lines();
   const fams = /* @__PURE__ */ new Map();
@@ -6465,12 +6466,91 @@ async function pickOpening() {
   const has = !!activeRep();
   m.innerHTML = `
     <div class="tr-pagehead">${has ? '<button class="tr-icon" id="trBack" aria-label="Retour">\u2190</button>' : ""}<div><div class="tr-hero-title">Apprendre une ouverture</div><div class="muted small">Choisis-en une : tu apprendras ses variantes en les jouant toi-m\xEAme, puis tu les r\xE9viseras chaque jour.</div></div></div>
-    <input id="trSearch" class="tr-search" placeholder="\u{1F50D} Chercher (italienne, sicilienne, Londres\u2026)" autocomplete="off">
+    <div class="tr-searchrow">
+      <input id="trSearch" class="tr-search" placeholder="\u{1F50D} Chercher (italienne, sicilienne, Londres\u2026)" autocomplete="off">
+      <button class="tr-boardbtn" id="trBoardBtn" aria-label="Chercher en jouant les coups sur un plateau" title="Chercher avec un plateau">${BOARD_ICON}</button>
+    </div>
+    <div class="tr-spanel hidden" id="trSPanel">
+      <div class="muted small">Joue les coups sur le plateau (les deux camps) : les ouvertures correspondantes s'affichent en dessous.</div>
+      <div class="tr-board board tr-sboard" id="trSBoard"></div>
+      <div class="tr-smoves" id="trSMoves"></div>
+      <div class="tr-sbtns"><button class="tr-act" id="trSUndo"><span class="ic">\u21B6</span><span>Annuler</span></button><button class="tr-act" id="trSReset"><span class="ic">\u27F2</span><span>D\xE9but</span></button><button class="tr-act" id="trSFlip"><span class="ic">\u21C5</span><span>Retourner</span></button></div>
+      <div class="tr-snext" id="trSNext"></div>
+    </div>
+    <div class="tr-list" id="trSRes"></div>
     <div class="tr-grid" id="trFams"></div>`;
+  const played = [];
+  const sb = new MiniBoard($2("trSBoard"), (u) => {
+    played.push(u);
+    refreshBoard();
+    draw();
+  });
+  sb.interactive = true;
+  const refreshBoard = () => {
+    const last = played.at(-1);
+    sb.set(fenAt(played, played.length), { hl: last ? [last.slice(0, 2), last.slice(2, 4)] : [] });
+    $2("trSMoves").textContent = played.length ? sanOf(played, 99) : "Position de d\xE9part";
+  };
+  $2("trBoardBtn").onclick = () => {
+    const open = $2("trSPanel").classList.toggle("hidden") === false;
+    $2("trBoardBtn").classList.toggle("on", open);
+    if (open) refreshBoard();
+    draw();
+  };
+  $2("trSUndo").onclick = () => {
+    played.pop();
+    refreshBoard();
+    draw();
+  };
+  $2("trSReset").onclick = () => {
+    played.length = 0;
+    refreshBoard();
+    draw();
+  };
+  $2("trSFlip").onclick = () => {
+    sb.flip = !sb.flip;
+    refreshBoard();
+  };
+  const byMoves = (q) => {
+    const res = $2("trSRes"), nx = $2("trSNext");
+    const on = !$2("trSPanel").classList.contains("hidden") && played.length > 0;
+    res.innerHTML = "";
+    nx.innerHTML = "";
+    if ($2("trSPanel").classList.contains("hidden")) return false;
+    const n = played.length;
+    const match = all.filter((l) => l.uci.length >= n && played.every((u, k) => l.uci[k] === u) && (!q || (famFr(l.family) + " " + l.family + " " + lineName(l)).toLowerCase().includes(q)));
+    const next = /* @__PURE__ */ new Map();
+    for (const l of match) if (l.uci[n]) next.set(l.uci[n], (next.get(l.uci[n]) || 0) + (l.pop || 0) + 1);
+    const g0 = new Chess(fenAt(played, n));
+    const chips = [...next].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([u]) => {
+      let san = "";
+      try {
+        san = sanFrSimple(new Chess(g0.fen()).move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san);
+      } catch {
+      }
+      return `<button class="tr-chip" data-u="${u}">${esc(san)}</button>`;
+    });
+    if (chips.length) nx.innerHTML = `<span class="muted small">Coups les plus jou\xE9s ici :</span> ${chips.join("")}`;
+    nx.querySelectorAll(".tr-chip").forEach((b) => b.onclick = () => {
+      played.push(b.dataset.u);
+      refreshBoard();
+      draw();
+    });
+    if (!on) return false;
+    const here = [...all].filter((l) => l.base.length <= n && l.base.every((u, k) => played[k] === u)).sort((a, b) => b.base.length - a.base.length)[0];
+    const top = [...match].sort((a, b) => (b.pop || 0) - (a.pop || 0) || a.base.length - b.base.length);
+    res.innerHTML = `<div class="tr-sec"><span>${here ? "Tu es dans : " + esc(famFr(here.family) + (here.sub ? " \u2013 " + subFr(here.sub) : "")) : "Position hors des ouvertures connues"}</span><span class="muted small">${match.length} variante${match.length > 1 ? "s" : ""}</span></div>` + (top.length ? top.slice(0, 40).map((l) => `<button class="tr-line" data-line="${l.id}"><div class="tr-line-txt"><div class="nm">${esc(famFr(l.family))}${l.sub ? " \u2013 " + esc(subFr(l.sub)) : ""}</div><div class="muted small">${esc(sanOf(l.base, 14))}${l.uci.length > l.base.length ? ` \xB7 ligne de ${Math.ceil(l.uci.length / 2)} coups` : ""}</div></div>${popTag(l, top[0])}</button>`).join("") : '<div class="muted">Aucune variante de la biblioth\xE8que ne passe par ces coups.</div>');
+    res.querySelectorAll(".tr-line").forEach((b) => b.onclick = () => {
+      const l = all[+b.dataset.line];
+      pickVariants(l.family, l.id);
+    });
+    return true;
+  };
   const draw = () => {
     const q = $2("trSearch").value.trim().toLowerCase();
     const g = $2("trFams");
     g.innerHTML = "";
+    if (byMoves(q)) return;
     for (const f of list.filter((x) => !q || (famFr(x.family) + " " + x.family).toLowerCase().includes(q)).slice(0, q ? 60 : 36)) {
       const c = document.createElement("button");
       c.className = "tr-op";
@@ -6494,7 +6574,7 @@ function popTag(l, top) {
   const n = l.pop >= 1e3 ? Math.round(l.pop / 100) / 10 + " k" : String(l.pop);
   return `<span class="tr-popu small" title="Parties jou\xE9es sur Lichess"><i style="width:${Math.max(6, Math.round(100 * l.pop / top.pop))}%"></i>${n}</span>`;
 }
-async function pickVariants(family) {
+async function pickVariants(family, focus = null) {
   const all = await lines();
   const fl = all.filter((l) => l.family === family).sort((a, b) => (b.pop || 0) - (a.pop || 0) || a.uci.length - b.uci.length);
   const guess = /Defense|Defence|Countergambit/.test(family) ? "b" : "w";
@@ -6522,7 +6602,7 @@ async function pickVariants(family) {
     <label><input type="radio" name="trCol" value="b" ${guess === "b" ? "checked" : ""}><span>\u265A Avec les Noirs</span></label></div>
     <div class="tr-sec"><span>Variantes \xE0 apprendre</span><span class="muted small" id="trCount"></span></div>
     <div class="muted small" style="margin:-4px 2px 8px">Class\xE9es de la plus jou\xE9e \xE0 la plus rare (nombre de parties sur Lichess).</div>
-    <div class="tr-list">${fl.map((l) => `<label class="tr-line"><input type="checkbox" value="${l.id}" ${def.has(l.id) ? "checked" : ""}><div class="tr-line-txt"><div class="nm">${esc(lineName(l))}</div><div class="muted small">${esc(sanOf(l.uci))}</div></div>${popTag(l, fl[0])}</label>`).join("")}</div>
+    <div class="tr-list">${fl.map((l) => `<label class="tr-line"><input type="checkbox" value="${l.id}" ${def.has(l.id) ? "checked" : ""}><div class="tr-line-txt"><div class="nm">${esc(lineName(l))}</div><div class="muted small">${esc(sanOf(l.base))}${l.uci.length > l.base.length ? ` \xB7 ligne de ${Math.ceil(l.uci.length / 2)} coups` : ""}</div></div>${popTag(l, fl[0])}</label>`).join("")}</div>
     <div class="tr-sticky"><button class="btn3d" id="trSave">Apprendre cette ouverture</button></div>`;
   const count = () => {
     $2("trCount").textContent = `${m.querySelectorAll("input[type=checkbox]:checked").length} coch\xE9e(s)`;
@@ -6532,6 +6612,14 @@ async function pickVariants(family) {
   if (existing) {
     m.querySelectorAll("input[type=checkbox]").forEach((c) => c.checked = existing.lines.includes(+c.value));
     m.querySelector(`input[name=trCol][value=${existing.color}]`).checked = true;
+  }
+  if (focus != null) {
+    const c = m.querySelector(`input[type=checkbox][value="${focus}"]`);
+    if (c) {
+      c.checked = true;
+      c.closest(".tr-line").classList.add("tr-focus");
+      setTimeout(() => c.closest(".tr-line").scrollIntoView({ block: "center" }), 50);
+    }
   }
   count();
   $2("trBack").onclick = pickOpening;

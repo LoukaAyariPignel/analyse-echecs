@@ -379,3 +379,18 @@ body.tr-full .tr-ex > .tr-actions { grid-row: 6; }
 .tr-moves .tr-mv.next { opacity: .55; }
 .tr-moves .tr-mv.cur { background: #81b64c; color: #fff; font-weight: 800; }
 body.tr-full .tr-ex > .tr-moves { overflow-y: auto; font-size: 14px; line-height: 1.7; }
+
+/* Recherche d'ouverture par les coups */
+.tr-searchrow { position: relative; }
+.tr-searchrow .tr-search { padding-right: 52px; }
+.tr-boardbtn { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 40px; height: 36px; border-radius: 8px; border: 0; background: transparent; color: #bdbab5; display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.tr-boardbtn.on { background: #81b64c; color: #fff; }
+.tr-spanel { margin: 10px 0 4px; display: flex; flex-direction: column; gap: 8px; }
+.tr-spanel .tr-sboard { width: min(100%, 420px); --bs: min(92vw, 420px); }
+.tr-smoves { font-weight: 700; font-size: 14px; min-height: 18px; }
+.tr-sbtns { display: flex; gap: 8px; justify-content: center; }
+.tr-snext { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tr-chip { background: var(--card); border: 1px solid #45423e; border-radius: 16px; padding: 5px 12px; font-weight: 700; color: inherit; cursor: pointer; }
+.tr-chip:hover { border-color: #81b64c; }
+button.tr-line { background: transparent; border: 0; border-bottom: 1px solid #3a3733; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.tr-line.tr-focus { outline: 2px solid #81b64c; }
