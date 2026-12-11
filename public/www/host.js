@@ -5314,7 +5314,13 @@ async function getAllGames(user, onProgress, { refresh = false } = {}) {
   user = user.trim();
   const file2 = cacheFile(user);
   const cache = readJSON(file2, { user, months: {} });
-  const list = await fetchJSON(`https://api.chess.com/pub/player/${encodeURIComponent(user.toLowerCase())}/games/archives`);
+  let list;
+  try {
+    list = await fetchJSON(`https://api.chess.com/pub/player/${encodeURIComponent(user.toLowerCase())}/games/archives`);
+  } catch (e) {
+    if (!e.status && typeof window !== "undefined") throw new Error("Impossible de joindre chess.com depuis ce navigateur (" + e.message + "). Si tu utilises le relais priv\xE9 iCloud, un VPN ou un bloqueur de publicit\xE9, d\xE9sactive-le pour ce site puis r\xE9essaie.");
+    throw e;
+  }
   if (!list) throw new Error(`Joueur \xAB ${user} \xBB introuvable sur chess.com.`);
   const archives = list.archives || [];
   const recent = new Set(archives.slice(-2));
