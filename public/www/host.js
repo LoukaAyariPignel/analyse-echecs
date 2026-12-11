@@ -6086,7 +6086,6 @@ function pushWidget() {
   } catch {
   }
 }
-var PIECE_FR = { p: "pion", n: "cavalier", b: "fou", r: "tour", q: "dame", k: "roi" };
 function explain2(fen, uci, all, history = []) {
   const g = new Chess(fen);
   try {
@@ -6457,7 +6456,7 @@ async function pickOpening() {
   const m = $2("trMain");
   const has = !!activeRep();
   m.innerHTML = `
-    <div class="tr-pagehead">${has ? '<button class="tr-icon" id="trBack" aria-label="Retour">\u2190</button>' : ""}<div><div class="tr-hero-title">Apprendre une ouverture</div><div class="muted small">Choisis-en une : tu apprendras ses variantes en les jouant toi-m\xEAme (avec aide, puis de m\xE9moire), puis tu les r\xE9viseras chaque jour.</div></div></div>
+    <div class="tr-pagehead">${has ? '<button class="tr-icon" id="trBack" aria-label="Retour">\u2190</button>' : ""}<div><div class="tr-hero-title">Apprendre une ouverture</div><div class="muted small">Choisis-en une : tu apprendras ses variantes en les jouant toi-m\xEAme, puis tu les r\xE9viseras chaque jour.</div></div></div>
     <input id="trSearch" class="tr-search" placeholder="\u{1F50D} Chercher (italienne, sicilienne, Londres\u2026)" autocomplete="off">
     <div class="tr-grid" id="trFams"></div>`;
   const draw = () => {
@@ -6601,256 +6600,159 @@ var sleep2 = (ms) => new Promise((r) => setTimeout(r, ms));
 async function startLearn(rep, line, { review = false, queue = null } = {}) {
   await lines();
   openEx(`${review ? "R\xE9vision" : "Apprendre"} \xB7 ${lineName(line)}`);
-  if (review) return quiz(rep, line, { queue });
-  const plan = learnPlan(rep, line);
-  return demo(rep, line, plan, queue);
-}
-var learnRun = 0;
-function learnPlan(rep, line) {
-  const mine = myPlies(rep, line);
-  const steps = [{ kind: "demo", name: "D\xE9couvrir" }, { kind: "guided", name: "Avec l'aide" }];
-  if (mine.length >= 5) {
-    const half = mine[Math.ceil(mine.length / 2) - 1] + 1;
-    steps.push({ kind: "recall", name: "De m\xE9moire \xB7 d\xE9but", upto: half });
-  }
-  steps.push({ kind: "recall", name: "De m\xE9moire \xB7 tout", upto: line.uci.length, final: true });
-  return steps;
+  return quiz(rep, line, { learning: !review, queue });
 }
 var myPlies = (rep, line) => line.uci.map((u, k) => k % 2 === 0 === (rep.color === "w") ? k : -1).filter((k) => k >= 0);
-var stepLabel = (plan, s) => `\xC9tape ${plan.indexOf(s) + 1}/${plan.length} \xB7 ${s.name}`;
-function nextStep(rep, line, plan, s, queue) {
-  const n = plan[plan.indexOf(s) + 1];
-  if (!n) return;
-  if (n.kind === "guided") return quiz(rep, line, { learning: true, queue, plan, step: n, guided: true });
-  return quiz(rep, line, { learning: true, queue, plan, step: n, upto: n.upto });
-}
-function demo(rep, line, plan, queue) {
-  session = null;
-  board.interactive = false;
-  const all = LINES2;
-  const st = plan[0];
+function quiz(rep, line, { learning = false, queue = null } = {}) {
   const N2 = line.uci.length;
-  const sans = [];
-  {
-    const g = new Chess();
-    for (const u of line.uci) sans.push(g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san);
-  }
-  let i = 0, playing = true, timer = null;
-  const runId = learnRun = (learnRun || 0) + 1;
-  const fullMoves = () => {
-    $2("trMoves").innerHTML = sans.map((san, k) => (k % 2 === 0 ? `<b>${k / 2 + 1}.</b>` : "") + `<span class="tr-mv${k === i - 1 ? " cur" : ""}${k >= i ? " next" : ""}" data-k="${k}">${esc(sanFrSimple(san))}</span>`).join(" ");
-    $2("trMoves").querySelectorAll(".tr-mv").forEach((el) => el.onclick = () => {
-      stop();
-      i = +el.dataset.k + 1;
-      show();
-    });
-  };
-  const stop = () => {
-    playing = false;
-    clearTimeout(timer);
-  };
-  const tick = () => {
-    if (!playing || runId !== learnRun || !$2("trEx") || $2("trEx").classList.contains("hidden")) return;
-    if (i >= N2) {
-      playing = false;
-      show();
-      return;
-    }
-    i++;
-    show();
-    timer = setTimeout(tick, 2600);
-  };
-  const show = () => {
-    const fen = fenAt(line.uci, i);
-    board.set(fen, { hl: i ? [line.uci[i - 1].slice(0, 2), line.uci[i - 1].slice(2, 4)] : [] });
-    fullMoves();
-    progress(stepLabel(plan, st), i / N2);
-    if (i === 0) msg(`<b>${esc(lineName(line))}</b><br>Tu vas apprendre cette ligne en ${plan.length} \xE9tapes : d'abord tu la d\xE9couvres, puis tu la joues avec une fl\xE8che d'aide, puis <b>de m\xE9moire</b>.<br>Regarde bien chaque coup et pourquoi on le joue.`);
-    else {
-      const m = sans[i - 1];
-      const mine = (i - 1) % 2 === 0 ? rep.color === "w" : rep.color === "b";
-      msg(`<b>${Math.ceil(i / 2)}${(i - 1) % 2 ? "\u2026" : "."} ${mine ? "Tu joues" : "Ton adversaire joue"} ${sanFrSimple(m)}</b><br>${esc(explain2(fenAt(line.uci, i - 1), line.uci[i - 1], all, line.uci.slice(0, i - 1)))}${i === N2 ? "<br><b>Fin de la ligne.</b> Maintenant, c'est toi qui joues !" : ""}`);
-    }
-    actions([
-      ["\u25C0 Pr\xE9c\xE9dent", () => {
-        stop();
-        if (i > 0) {
-          i--;
-          show();
-        }
-      }],
-      [playing ? "\u23F8 Pause" : i >= N2 ? "\u21BB Revoir" : "\u23F5 Lecture", () => {
-        if (playing) {
-          stop();
-          show();
-        } else {
-          if (i >= N2) i = 0;
-          playing = true;
-          show();
-          timer = setTimeout(tick, 700);
-        }
-      }],
-      ["\u25B6 Suivant", () => {
-        stop();
-        if (i < N2) {
-          i++;
-          show();
-        }
-      }],
-      ["\xC9tape suivante \u2192", () => {
-        stop();
-        nextStep(rep, line, plan, st, queue);
-      }, true]
-    ]);
-  };
-  show();
-  timer = setTimeout(tick, 1600);
-}
-function quiz(rep, line, { learning = false, queue = null, plan = null, step: step2 = null, guided = false, upto = null, attempt = 1 } = {}) {
-  const N2 = upto || line.uci.length;
-  let i = 0, errors = 0, shown = false;
   const card = cardOf(rep, line.id);
   const all = LINES2 || [];
-  const mine = myPlies(rep, line).filter((k) => k < N2);
+  const mine = myPlies(rep, line);
   const why = (k) => esc(explain2(fenAt(line.uci, k), line.uci[k], all, line.uci.slice(0, k)));
   const sanAt = (k) => {
     const g = new Chess(fenAt(line.uci, k));
     return sanFrSimple(g.move({ from: line.uci[k].slice(0, 2), to: line.uci[k].slice(2, 4), promotion: line.uci[k][4] }).san);
   };
+  const lastOf = (k) => k ? [line.uci[k - 1].slice(0, 2), line.uci[k - 1].slice(2, 4)] : [];
+  const missed = [];
+  let i = 0, tries = 0, note = "";
+  let fix = null;
+  const title = learning ? "Apprendre" : "R\xE9vision";
   const label = () => {
+    if (fix) return progress(`Coups rat\xE9s \xB7 encore ${fix.length}`, 1 - fix.length / Math.max(1, missed.length));
     const d = mine.filter((k) => k < i).length;
-    const head = step2 ? stepLabel(plan, step2) : `R\xE9vision`;
-    progress(`${head} \xB7 coup ${Math.min(d + 1, mine.length)}/${mine.length}`, d / Math.max(1, mine.length));
+    progress(`${title} \xB7 coup ${Math.min(d + 1, mine.length)}/${mine.length}`, d / Math.max(1, mine.length));
   };
-  let note = "";
-  const intro = () => {
-    if (guided) return "Maintenant <b>c'est toi qui joues</b> tes coups. La fl\xE8che te montre le coup : joue-le en le comprenant.";
-    if (!step2) return "R\xE9vision : rejoue la ligne <b>de m\xE9moire</b>.";
-    if (!step2.final) return `De m\xE9moire, <b>sans aide</b> : joue le d\xE9but de la ligne (${mine.length} coups).`;
-    return attempt > 1 ? `On recommence <b>de m\xE9moire</b> : vise z\xE9ro faute !` : "De m\xE9moire, <b>sans aide</b> : joue la ligne enti\xE8re.";
-  };
-  const step_ = async () => {
+  const ask = () => {
+    tries = 0;
     const fen = fenAt(line.uci, i);
-    const last = i ? [line.uci[i - 1].slice(0, 2), line.uci[i - 1].slice(2, 4)] : [];
-    movesBar(line.uci, i);
-    label();
-    if (i >= N2) return finish();
-    const turn = fen.split(" ")[1];
-    if (turn !== rep.color) {
-      board.interactive = false;
-      board.set(fen, { hl: last });
-      await sleep2(i ? guided ? 700 : 450 : 250);
-      if (guided) note += `${note ? "<br>" : ""}<b>Ton adversaire ${i ? "r\xE9pond" : "joue"} ${sanAt(i)}</b> : ${why(i)}`;
-      i++;
-      return step_();
-    }
-    shown = false;
-    board.set(fen, { hl: last, arrow: guided ? line.uci[i] : void 0 });
+    board.set(fen, { hl: lastOf(i) });
     board.interactive = true;
-    const first = !mine.some((k) => k < i);
+    label();
     const parts = [];
-    if (first) parts.push(intro());
+    const first = !fix && i === mine[0];
+    if (first) parts.push(learning ? `<b>${esc(lineName(line))}</b><br>Joue la ligne <b>tout seul</b>. Si tu sors de la ligne, tu as un 2e essai ; ensuite je joue le coup pour toi et on y reviendra \xE0 la fin.` : "R\xE9vision : rejoue la ligne <b>de m\xE9moire</b>.");
     if (note) parts.push(note);
-    if (guided) parts.push(`\xC0 toi : joue <b>${sanAt(i)}</b> (la fl\xE8che).`);
+    if (fix) parts.push(`On revient sur un coup rat\xE9. <b>Quel coup joues-tu ici ?</b>`);
     else if (!first) parts.push("\xC0 toi : quel est le coup suivant ?");
     msg(parts.join("<br>"));
     note = "";
-    actions(guided ? [] : [["\u{1F4A1} Indice", () => hint(fen)], ["\u{1F441} Montrer", () => {
-      if (!shown) {
-        errors++;
-        shown = true;
-      }
-      board.set(fen, { hl: last, arrow: line.uci[i] });
-      msg(`Le coup est <b>${sanAt(i)}</b> : ${why(i)}`, "bad");
-    }]]);
+    actions([]);
   };
-  const hint = (fen) => {
-    const from = line.uci[i].slice(0, 2);
-    const p = new Chess(fen).get(from);
-    msg(`Indice : joue ton <b>${PIECE_FR[p.type]}</b> de <b>${from}</b>.`);
-    sfx("hint");
-    board.set(fen, { hl: [from] });
+  const advance = async () => {
+    movesBar(line.uci, i);
+    label();
+    if (i >= N2) return endLine();
+    if (fenAt(line.uci, i).split(" ")[1] !== rep.color) {
+      board.interactive = false;
+      board.set(fenAt(line.uci, i), { hl: lastOf(i) });
+      await sleep2(i ? 550 : 300);
+      if (learning) note += `${note ? "<br>" : ""}<b>Ton adversaire ${i ? "r\xE9pond" : "joue"} ${sanAt(i)}</b> : ${why(i)}`;
+      i++;
+      return advance();
+    }
+    ask();
+  };
+  const played = (k, good) => {
+    const u = line.uci[k];
+    const g = new Chess(fenAt(line.uci, k));
+    g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+    board.interactive = false;
+    board.set(g.fen(), good ? { hl: [u.slice(0, 2), u.slice(2, 4)], mark: { sq: u.slice(2, 4), color: "#81b64c", sym: "\u2713" } } : { hl: [u.slice(0, 2), u.slice(2, 4)], arrow: u });
   };
   session = {
     onUser: (u) => {
+      if (!board.interactive) return;
       const want = line.uci[i];
-      const fen = fenAt(line.uci, i);
       if (u.slice(0, 4) === want.slice(0, 4)) {
-        const g = new Chess(fen);
-        g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
-        board.set(g.fen(), { hl: [u.slice(0, 2), u.slice(2, 4)], mark: { sq: u.slice(2, 4), color: "#81b64c", sym: "\u2713" } });
-        if (guided) note = `<b>\u2713 ${sanAt(i)}</b> : ${why(i)}`;
-        else note = `<b>\u2713 ${sanAt(i)}</b>`;
-        i++;
-        board.interactive = false;
+        played(i, true);
         setTimeout(() => sfx("ok"), 120);
-        setTimeout(step_, guided ? 600 : 450);
-      } else {
-        if (!guided && !shown) {
-          errors++;
-          shown = true;
+        if (fix) {
+          fix.shift();
+          note = `<b>\u2713 ${sanAt(i)}</b> : ${why(i)}`;
+          return setTimeout(nextFix, 900);
         }
-        board.set(fen, { arrow: want, mark: { sq: u.slice(2, 4), color: "#ca3431", sym: "\u2717" } });
-        msg(guided ? `Ce n'est pas ce coup-l\xE0 : joue <b>${sanAt(i)}</b>, comme la fl\xE8che.` : `Ce n'est pas le coup de la ligne. Le bon coup est <b>${sanAt(i)}</b> : ${why(i)}<br>Rejoue-le.`, "bad");
-        sfx("bad");
-        shake($2("trBoard"));
+        if (tries && !missed.includes(i)) missed.push(i);
+        note = learning ? `<b>\u2713 ${sanAt(i)}</b> : ${why(i)}` : `<b>\u2713 ${sanAt(i)}</b>`;
+        i++;
+        return setTimeout(advance, 500);
       }
+      tries++;
+      sfx("bad");
+      shake($2("trBoard"));
+      const fen = fenAt(line.uci, i);
+      if (tries < 2) {
+        board.set(fen, { hl: lastOf(i), mark: { sq: u.slice(2, 4), color: "#ca3431", sym: "\u2717" } });
+        msg("Ce coup sort de la ligne. <b>R\xE9essaie</b> : il te reste un essai.", "bad");
+        return;
+      }
+      played(i, false);
+      const txt = `Rat\xE9 : le coup de la ligne est <b>${sanAt(i)}</b>. ${why(i)}`;
+      if (fix) {
+        fix.push(fix.shift());
+        note = txt + "<br>On y reviendra encore.";
+        msg(note, "bad");
+        note = "";
+        return setTimeout(nextFix, 2600);
+      }
+      if (!missed.includes(i)) missed.push(i);
+      msg(txt + "<br>On y reviendra \xE0 la fin de la ligne.", "bad");
+      note = `<b>\u2717 ${sanAt(i)}</b> (jou\xE9 pour toi) : ${why(i)}`;
+      i++;
+      setTimeout(advance, 2200);
     }
+  };
+  const endLine = () => {
+    board.interactive = false;
+    if (missed.length && !fix) {
+      fix = [...missed].sort((a, b) => a - b);
+      msg(`${note ? note + "<br>" : ""}Fin de la ligne. Tu as rat\xE9 <b>${missed.length} coup${missed.length > 1 ? "s" : ""}</b> : on y revient, sans aide.`);
+      note = "";
+      actions([["Rejouer les coups rat\xE9s \u2192", nextFix, true]]);
+      label();
+      return;
+    }
+    finish();
+  };
+  const nextFix = () => {
+    if (!fix.length) return finish();
+    i = fix[0];
+    movesBar(line.uci, i);
+    ask();
   };
   const finish = () => {
     board.interactive = false;
     session = null;
-    const next = queue?.[0];
-    progress(step2 ? stepLabel(plan, step2) : "R\xE9vision", 1);
-    if (step2 && !step2.final) {
-      const lastNote = note;
-      note = "";
-      const again = () => quiz(rep, line, { learning, queue, plan, step: step2, guided, upto, attempt: attempt + 1 });
-      if (guided) msg(`${lastNote ? lastNote + "<br>" : ""}<b>Bien !</b> Tu as jou\xE9 toute la ligne avec l'aide. Maintenant, <b>sans la fl\xE8che</b>.`, "good");
-      else if (errors) msg(`${errors} erreur${errors > 1 ? "s" : ""} sur le d\xE9but. Refais-le jusqu'\xE0 ne plus te tromper, c'est comme \xE7a qu'il rentre en m\xE9moire.`, "bad");
-      else msg(`<b>Parfait !</b> Le d\xE9but est en m\xE9moire. Maintenant la ligne enti\xE8re.`, "good");
-      sfx(errors ? "bad" : "ok");
-      actions(errors && !guided ? [["\u21BB Recommencer", again, true]] : [["\xC9tape suivante \u2192", () => nextStep(rep, line, plan, step2, queue), true]]);
-      return;
-    }
+    movesBar(line.uci, N2);
     const day = today();
     const wasNew = !card.learned;
-    if (learning && errors) {
-      if (attempt === 1) {
-        card.ko++;
-        save();
-      }
-      msg(`${errors} erreur${errors > 1 ? "s" : ""}. On la rejoue <b>de m\xE9moire</b> jusqu'\xE0 z\xE9ro faute : c'est \xE7a qui la fait retenir.`, "bad");
-      sfx("bad");
-      actions([["\u21BB Rejouer de m\xE9moire", () => quiz(rep, line, { learning, queue, plan, step: step2, upto, attempt: attempt + 1 }), true]]);
-      return;
-    }
+    const errors = missed.length;
+    progress(`${title} \xB7 ${mine.length}/${mine.length}`, 1);
+    card.learned = true;
     if (errors === 0) {
-      card.box = learning ? attempt === 1 ? 1 : 0 : wasNew ? 1 : Math.min(INTERVALS.length - 1, card.box + 1);
+      card.box = wasNew || learning ? 1 : Math.min(INTERVALS.length - 1, card.box + 1);
       card.ok++;
-      card.learned = true;
-      const days = Math.max(1, INTERVALS[card.box]);
-      card.due = addDays(day, days);
-      const when = `Prochaine r\xE9vision ${days === 1 ? "demain" : `dans ${days} jours`}.`;
-      msg(`<b>Bravo !</b> Ligne jou\xE9e de m\xE9moire sans faute. ${when}`, "good");
-      setTimeout(() => {
-        sfx("win");
-        confetti($2("trEx"));
-      }, 250);
     } else {
-      card.ko++;
-      card.learned = true;
       card.box = 0;
-      card.due = day;
-      msg(`${errors} erreur${errors > 1 ? "s" : ""} : cette variante reviendra dans les r\xE9visions d'aujourd'hui.`, "bad");
+      card.ko++;
     }
+    const days = Math.max(1, INTERVALS[card.box]);
+    card.due = addDays(day, days);
+    const when = `Prochaine r\xE9vision ${days === 1 ? "demain" : `dans ${days} jours`}.`;
+    const fixedTxt = errors ? `Coups rat\xE9s corrig\xE9s (${errors}). ` : "";
+    msg(`${note ? note + "<br>" : ""}<b>${errors ? "Ligne termin\xE9e !" : "Bravo, aucune erreur !"}</b> ${fixedTxt}${when}`, errors ? "" : "good");
+    note = "";
+    if (!errors) setTimeout(() => {
+      sfx("win");
+      confetti($2("trEx"));
+    }, 250);
     ST.notices = ST.notices.filter((n) => !(n.rep === rep.id && n.line === line.id));
     markActivity(wasNew ? { newId: line.id } : {});
     header();
-    if (next) queue.shift();
+    const next = queue?.shift();
     actions(next ? [["Variante suivante \u2192", () => next(), true]] : [["\u21BB Recommencer", () => quiz(rep, line, { learning })], ["Termin\xE9", home, true]]);
   };
-  step_();
+  advance();
 }
 async function startDaily() {
   const all = await lines();
