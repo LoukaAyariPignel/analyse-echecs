@@ -1,3 +1,42 @@
+// web/sons.mjs
+var ALIAS = {
+  "move-self-check": ["move-check", "move-self"],
+  "move-opponent-check": ["move-check", "move-opponent", "move-self"],
+  "move-check": ["move-self"],
+  "move-opponent": ["move-self"],
+  "premove": ["move-self"],
+  "promote": ["move-self"],
+  "castle": ["move-self"],
+  "capture": ["move-self"],
+  "incorrect": ["illegal"],
+  "training-result-good": ["correct"],
+  "training-result-ok": ["correct"],
+  "training-result-bad": ["incorrect"],
+  "brilliant": ["correct"]
+};
+var have = /* @__PURE__ */ new Set();
+try {
+  const r = await fetch(new URL("sons/liste.json", import.meta.url), { cache: "no-cache" });
+  if (r.ok) have = new Set(await r.json());
+} catch {
+}
+var cache = {};
+function soundUrl(name) {
+  for (const n of [name, ...ALIAS[name] || []]) if (have.has(n)) return new URL(`sons/${n}.mp3`, import.meta.url).href;
+  return null;
+}
+function playFile(name, volume = 0.7) {
+  const url = soundUrl(name);
+  if (!url) return false;
+  const base = cache[url] || (cache[url] = Object.assign(new Audio(url), { preload: "auto" }));
+  const a = base.cloneNode();
+  a.volume = volume;
+  a.play().catch(() => {
+  });
+  return true;
+}
+globalThis.__sons = { playFile, soundUrl };
+
 // web/net.mjs
 var N = globalThis.AndroidNet;
 if (N) {
@@ -5313,7 +5352,7 @@ function summarize(g, user) {
 async function getAllGames(user, onProgress, { refresh = false } = {}) {
   user = user.trim();
   const file2 = cacheFile(user);
-  const cache = readJSON(file2, { user, months: {} });
+  const cache2 = readJSON(file2, { user, months: {} });
   let list;
   try {
     list = await fetchJSON(`https://api.chess.com/pub/player/${encodeURIComponent(user.toLowerCase())}/games/archives`);
@@ -5324,7 +5363,7 @@ async function getAllGames(user, onProgress, { refresh = false } = {}) {
   if (!list) throw new Error(`Joueur \xAB ${user} \xBB introuvable sur chess.com.`);
   const archives = list.archives || [];
   const recent = new Set(archives.slice(-2));
-  const todo2 = archives.filter((u) => refresh || recent.has(u) || !cache.months[u]);
+  const todo2 = archives.filter((u) => refresh || recent.has(u) || !cache2.months[u]);
   let done = archives.length - todo2.length;
   onProgress?.({ done, total: archives.length });
   let next = 0;
@@ -5333,7 +5372,7 @@ async function getAllGames(user, onProgress, { refresh = false } = {}) {
       const u = todo2[next++];
       try {
         const d = await fetchJSON(u);
-        cache.months[u] = (d?.games || []).filter((g) => g.rules === "chess" && isFinished(g)).map((g) => ({ s: summarize(g, user), pgn: g.pgn }));
+        cache2.months[u] = (d?.games || []).filter((g) => g.rules === "chess" && isFinished(g)).map((g) => ({ s: summarize(g, user), pgn: g.pgn }));
       } catch (e) {
         log("archive", u, e.message);
       }
@@ -5342,20 +5381,20 @@ async function getAllGames(user, onProgress, { refresh = false } = {}) {
     }
   };
   await Promise.all([worker(), worker(), worker()]);
-  cache.updated = Date.now();
-  writeJSON(file2, cache);
-  return allFromCache(cache);
+  cache2.updated = Date.now();
+  writeJSON(file2, cache2);
+  return allFromCache(cache2);
 }
-function allFromCache(cache) {
+function allFromCache(cache2) {
   const out = [];
-  for (const m of Object.values(cache.months)) for (const g of m) out.push(g);
+  for (const m of Object.values(cache2.months)) for (const g of m) out.push(g);
   out.sort((a, b) => b.s.end - a.s.end);
   return out;
 }
 function getGame(user, id) {
-  const cache = readJSON(cacheFile(user));
-  if (!cache) return null;
-  for (const m of Object.values(cache.months)) {
+  const cache2 = readJSON(cacheFile(user));
+  if (!cache2) return null;
+  for (const m of Object.values(cache2.months)) {
     const g = m.find((x) => x.s.id === String(id));
     if (g) return g;
   }
@@ -6137,8 +6176,10 @@ function markIcon({ color, sym }) {
   return `<svg class="gicon" viewBox="0 0 20 20"><circle cx="10" cy="10" r="10" fill="${color}"/><circle cx="10" cy="10" r="9.3" fill="none" stroke="rgba(0,0,0,.18)" stroke-width="1.4"/><path fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="${d}"/></svg>`;
 }
 var AC = null;
+var SFX_FILE = { move: "move-self", capture: "capture", ok: "correct", bad: "incorrect", win: "training-result-good" };
 function sfx(name) {
   if (document.getElementById("sound") && !document.getElementById("sound").checked) return;
+  if (SFX_FILE[name] && playFile(SFX_FILE[name])) return;
   try {
     AC = AC || new (window.AudioContext || window.webkitAudioContext)();
     if (AC.state === "suspended") AC.resume();

@@ -750,10 +750,7 @@ const SOUND_URL = 'https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/de
 const soundCache = {};
 function playSound(name) {
   if (!$('sound').checked) return;
-  const base = soundCache[name] || (soundCache[name] = Object.assign(new Audio(SOUND_URL + name + '.mp3'), { preload: 'auto' }));
-  const a = base.cloneNode();
-  a.volume = 0.7;
-  a.play().catch(() => {});
+  globalThis.__sons?.playFile(name);
 }
 function playMoveSound(mv) {
   const mine = (mv.color === 'w') !== S.flipped;
