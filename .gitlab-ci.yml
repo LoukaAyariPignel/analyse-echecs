@@ -1,0 +1,11 @@
+# Publie le dossier public/ sur GitLab Pages (site statique, rien à compiler).
+pages:
+  stage: deploy
+  image: alpine:latest
+  script:
+    - echo "Publication du site"
+  artifacts:
+    paths:
+      - public
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

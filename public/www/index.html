@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Analyse locale d'échecs</title>
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="mobile.css">
+</head>
+<body>
+  <header>
+    <div id="hdrStreak" class="hdr-streak"></div>
+    <div class="brand">♞ Analyse <span>locale</span></div>
+    <div class="game-info">
+      <div id="gameInfo"></div>
+      <div id="opening" class="opening"></div>
+    </div>
+    <div id="engineStatus" class="status">Moteur : connexion…</div>
+  </header>
+
+  <div id="banner" class="banner hidden" role="alert">
+    <div id="bannerText"></div>
+    <button id="bannerClose" title="Fermer">×</button>
+  </div>
+  <div id="toast" class="toast hidden"></div>
+
+  <main>
+    <section class="board-col">
+      <div class="player" id="playerTop"></div>
+      <div class="board-wrap">
+        <div class="evalbar" id="evalbar">
+          <div class="evalfill" id="evalfill"></div>
+          <span class="evaltext" id="evaltext"></span>
+        </div>
+        <div class="board-box" id="boardBox">
+          <div class="board" id="board"></div>
+          <svg id="arrows" viewBox="0 0 8 8" preserveAspectRatio="none">
+            <defs>
+              <marker id="headBest" markerWidth="4" markerHeight="4" refX="2.2" refY="2" orient="auto" markerUnits="strokeWidth">
+                <path d="M0,0 L4,2 L0,4 z" fill="rgba(80,190,90,0.85)"></path>
+              </marker>
+            </defs>
+          </svg>
+        </div>
+      </div>
+      <div class="player" id="playerBottom"></div>
+    </section>
+
+    <aside class="panel">
+      <nav class="tabs">
+        <button class="tab" data-tab="analysis"><span class="ti">📊</span><span class="tl">Analyse</span></button>
+        <button class="tab" data-tab="training"><span class="ti">🎓</span><span class="tl">Entraînement</span></button>
+        <button class="tab" data-tab="games"><span class="ti">♟</span><span class="tl">Parties</span></button>
+        <button class="tab" data-tab="settings"><span class="ti">⚙</span><span class="tl">Réglages</span></button>
+      </nav>
+
+      <!-- Onglet Analyse -->
+      <div class="tab-body hidden" id="tab-analysis">
+        <div class="progress-row">
+          <div class="progress"><div id="progressBar"></div></div>
+          <span id="progressText" class="muted">Aucune partie.</span>
+        </div>
+        <div id="comment" class="comment"></div>
+        <div class="comment-actions">
+          <button id="playBest" title="Jouer le meilleur coup sur l'échiquier">▶ Meilleur coup</button>
+          <button id="askClaude" title="Copier une question prête à coller sur claude.ai">✨ Demander à Claude</button>
+        </div>
+        <div id="lines" class="lines"></div>
+        <canvas id="graph"></canvas>
+        <div id="summary" class="summary"></div>
+        <div id="variation" class="variation hidden"></div>
+        <div id="moves" class="moves"></div>
+      </div>
+
+      <!-- Onglet Entraînement -->
+      <div class="tab-body hidden" id="tab-training"></div>
+
+      <!-- Onglet Parties -->
+      <div class="tab-body hidden" id="tab-games">
+        <div class="row">
+          <input id="username" placeholder="Ton pseudo chess.com" autocomplete="off">
+          <button id="loadGames" class="primary">Charger</button>
+        </div>
+        <div id="gamesStatus" class="muted small"></div>
+        <div class="row filters">
+          <input id="fText" placeholder="Adversaire…" autocomplete="off">
+          <select id="fTc">
+            <option value="">Toutes cadences</option>
+            <option value="bullet">Bullet</option><option value="blitz">Blitz</option>
+            <option value="rapid">Rapide</option><option value="daily">Daily</option>
+          </select>
+          <select id="fRes">
+            <option value="">Tous résultats</option>
+            <option value="win">Victoires</option><option value="loss">Défaites</option><option value="draw">Nulles</option>
+          </select>
+        </div>
+        <div id="gameList" class="game-list">
+          <div class="empty">Saisis ton pseudo pour récupérer toutes tes parties terminées.</div>
+        </div>
+        <div class="row">
+          <input id="linkInput" placeholder="…ou colle le lien d'une partie terminée" autocomplete="off">
+          <button id="loadLink">Ouvrir</button>
+        </div>
+      </div>
+
+      <!-- Onglet Réglages -->
+      <div class="tab-body hidden" id="tab-settings">
+        <div class="setting">
+          <span>Profondeur Stockfish</span>
+          <select id="depth">
+            <option>18</option><option>20</option><option selected>22</option><option>24</option>
+          </select>
+        </div>
+        <label class="setting"><span>Analyse cloud Lichess (positions connues)</span><input type="checkbox" id="useCloud" class="switch" checked></label>
+        <label class="setting"><span>Tables de finales Lichess (≤ 7 pièces)</span><input type="checkbox" id="useTb" class="switch" checked></label>
+        <div class="setting">
+          <span>Pièces</span>
+          <select id="pieceSet">
+            <option value="neo" selected>Neo</option><option value="classic">Classic</option>
+            <option value="wood">Wood</option><option value="glass">Glass</option>
+            <option value="alpha">Alpha</option><option value="unicode">Unicode (hors ligne)</option>
+          </select>
+        </div>
+        <label class="setting"><span>Flèche du meilleur coup</span><input type="checkbox" id="showArrow" class="switch" checked></label>
+        <label class="setting"><span>Sons</span><input type="checkbox" id="sound" class="switch" checked></label>
+        <label class="setting"><span>Animations</span><input type="checkbox" id="animate" class="switch" checked></label>
+        <button id="reanalyse" class="primary wide">Réanalyser la partie</button>
+        <p id="engineInfo" class="muted small"></p>
+        <p class="muted small">Raccourcis : ← → pour naviguer, Début / Fin, F pour retourner l'échiquier, molette sur l'échiquier. Tu peux jouer tes propres coups : clique ou fais glisser une pièce.</p>
+      </div>
+
+      <div class="controls">
+        <button id="first" title="Début">⏮</button>
+        <button id="prev" title="Précédent (←)">◀</button>
+        <button id="next" title="Suivant (→)">▶</button>
+        <button id="last" title="Fin">⏭</button>
+        <button id="flip" title="Retourner (F)">⇅</button>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+(() => {
+  const KEY = 'analyse-reglages';
+  const store = JSON.parse(localStorage.getItem(KEY) || '{}');
+  window.chrome = {
+    storage: { local: {
+      get: async () => ({ ...store }),
+      set: async (o) => { Object.assign(store, o); localStorage.setItem(KEY, JSON.stringify(store)); },
+    } },
+    runtime: { lastError: null, connectNative() {
+      const L = [];
+      const ready = () => new Promise((ok) => { const t = () => (window.MobileHost ? ok() : setTimeout(t, 30)); t(); });
+      return {
+        postMessage: (m) => ready().then(() => window.MobileHost.handle(m, (r) => L.forEach((f) => f(r)))),
+        onMessage: { addListener: (f) => L.push(f) },
+        onDisconnect: { addListener: () => {} },
+      };
+    } },
+  };
+})();
+</script>
+<script type="module" src="host.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
