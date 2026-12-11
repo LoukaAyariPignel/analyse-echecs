@@ -362,3 +362,15 @@ body.rvm-step .rv-alt { display: block; }
 .sf-setting { display: flex; align-items: center; gap: 12px; justify-content: space-between; margin-bottom: 14px; }
 .sf-setting .btn { flex: none; }
 @media (min-width: 861px) { .tr-sticky { bottom: 16px; } }
+
+/* ---------------- exercice : l'échiquier reste fixe au centre, quelle que soit la taille de la bulle */
+body.tr-full .tr-ex { display: grid; height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px); min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr) auto minmax(0, 1fr) auto auto; gap: 8px; }
+body.tr-full .tr-ex > .tr-top { grid-row: 1; }
+body.tr-full .tr-ex > .tr-coach { grid-row: 2; min-height: 0; height: 100%; align-items: flex-end; overflow: hidden; }
+body.tr-full .tr-ex > .tr-coach .tr-bubble { max-height: 100%; overflow-y: auto; box-sizing: border-box; }
+body.tr-full .tr-ex > .tr-board { grid-row: 3; width: min(100vw, 58dvh); }
+body.tr-full .tr-ex > .tr-moves { grid-row: 4; align-self: start; min-height: 0; overflow: hidden; }
+body.tr-full .tr-ex > .tr-prog { grid-row: 5; margin-top: 0; }
+body.tr-full .tr-ex > .tr-actions { grid-row: 6; }
+@media (min-width: 861px) { body.tr-full .tr-ex > .tr-board { width: min(560px, 58dvh); } }
