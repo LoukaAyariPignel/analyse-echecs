@@ -394,3 +394,5 @@ body.tr-full .tr-ex > .tr-moves { overflow-y: auto; font-size: 14px; line-height
 .tr-chip:hover { border-color: #81b64c; }
 button.tr-line { background: transparent; border: 0; border-bottom: 1px solid #3a3733; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
 .tr-line.tr-focus { outline: 2px solid #81b64c; }
+.tr-sticky { display: flex; flex-direction: column; gap: 8px; }
+.tr-act-wide { width: 100%; justify-content: center; padding: 10px; border-radius: 12px; background: var(--card); border: 1px solid #45423e; color: inherit; font-weight: 700; }

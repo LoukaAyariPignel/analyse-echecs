@@ -6374,6 +6374,7 @@ async function home() {
   const n = streak();
   const done = !!ST.days[today()]?.complete;
   const left = t.due.length + t.fresh.length;
+  const fresh = ls.filter((l) => !cardOf(rep, l.id).learned).length;
   const notices = ST.notices.filter((x) => x.rep === rep.id).slice(-3).reverse();
   const m = $2("trMain");
   m.innerHTML = `
@@ -6397,20 +6398,23 @@ async function home() {
     <div class="tr-list">${ls.map((l) => {
     const c = cardOf(rep, l.id);
     const st = !c.learned ? '<span class="tag new">Nouvelle</span>' : c.due <= today() ? '<span class="tag due">\xC0 r\xE9viser</span>' : `<span class="tag ok">Niveau ${c.box}</span>`;
-    return `<div class="tr-line" data-line="${l.id}"><div class="tr-line-txt"><div class="nm">${esc(lineName(l))}</div><div class="muted small">${esc(sanOf(l.uci))}</div></div>${st}</div>`;
+    return `<div class="tr-line" data-line="${l.id}"><div class="tr-line-txt"><div class="nm">${esc(lineName(l))}</div><div class="muted small">${esc(sanOf(l.uci, 40))}</div></div>${st}</div>`;
   }).join("")}</div>
     <div class="tr-sec"><span>R\xE9glages</span></div>
     ${remindHtml()}
-    <div class="tr-sticky"><button class="btn3d" id="trDaily">${left ? `R\xE9visions du jour \xB7 ${left}` : done ? "\u2705 Fait pour aujourd'hui \xB7 r\xE9viser encore" : "R\xE9viser"}</button></div>`;
+    <div class="tr-sticky">${fresh ? `<button class="btn3d" id="trCourse">Apprendre les variantes \xB7 ${fresh} restante${fresh > 1 ? "s" : ""}</button>` : ""}
+      ${!fresh || t.due.length ? `<button class="${fresh ? "tr-act tr-act-wide" : "btn3d"}" id="trDaily">${t.due.length ? `R\xE9visions du jour \xB7 ${t.due.length}` : done ? "\u2705 Fait pour aujourd'hui \xB7 r\xE9viser encore" : "R\xE9viser"}</button>` : ""}</div>`;
   $2("trHero").querySelector(".tr-hero-thumb").appendChild(thumb(ls[0]?.uci || [], rep.color === "b"));
   header();
-  $2("trDaily").onclick = () => left ? startDaily() : startPlay(rep);
+  if ($2("trDaily")) $2("trDaily").onclick = () => t.due.length ? startDaily({ reviewsOnly: true }) : left ? startDaily() : startPlay(rep);
+  if ($2("trCourse")) $2("trCourse").onclick = () => startCourse(rep);
   $2("trPlay").onclick = () => startPlay(rep);
   $2("trMore").onclick = () => pickVariants(rep.family);
   $2("trChange").onclick = pickOpening;
   m.querySelectorAll(".tr-line").forEach((el) => el.onclick = () => {
     const l = all[+el.dataset.line];
-    startLearn(rep, l, { review: cardOf(rep, l.id).learned });
+    if (cardOf(rep, l.id).learned) startLearn(rep, l, { review: true });
+    else startCourse(rep, l);
   });
   m.querySelectorAll(".tr-notice button").forEach((b) => b.onclick = () => {
     const l = all[+b.dataset.line];
@@ -6539,7 +6543,7 @@ async function pickOpening() {
     if (!on) return false;
     const here = [...all].filter((l) => l.base.length <= n && l.base.every((u, k) => played[k] === u)).sort((a, b) => b.base.length - a.base.length)[0];
     const top = [...match].sort((a, b) => (b.pop || 0) - (a.pop || 0) || a.base.length - b.base.length);
-    res.innerHTML = `<div class="tr-sec"><span>${here ? "Tu es dans : " + esc(famFr(here.family) + (here.sub ? " \u2013 " + subFr(here.sub) : "")) : "Position hors des ouvertures connues"}</span><span class="muted small">${match.length} variante${match.length > 1 ? "s" : ""}</span></div>` + (top.length ? top.slice(0, 40).map((l) => `<button class="tr-line" data-line="${l.id}"><div class="tr-line-txt"><div class="nm">${esc(famFr(l.family))}${l.sub ? " \u2013 " + esc(subFr(l.sub)) : ""}</div><div class="muted small">${esc(sanOf(l.base, 14))}${l.uci.length > l.base.length ? ` \xB7 ligne de ${Math.ceil(l.uci.length / 2)} coups` : ""}</div></div>${popTag(l, top[0])}</button>`).join("") : '<div class="muted">Aucune variante de la biblioth\xE8que ne passe par ces coups.</div>');
+    res.innerHTML = `<div class="tr-sec"><span>${here ? "Tu es dans : " + esc(famFr(here.family) + (here.sub ? " \u2013 " + subFr(here.sub) : "")) : "Position hors des ouvertures connues"}</span><span class="muted small">${match.length} variante${match.length > 1 ? "s" : ""}</span></div>` + (top.length ? top.slice(0, 40).map((l) => `<button class="tr-line" data-line="${l.id}"><div class="tr-line-txt"><div class="nm">${esc(famFr(l.family))}${l.sub ? " \u2013 " + esc(subFr(l.sub)) : ""}</div><div class="muted small">${esc(sanOf(l.base, 14))} \xB7 ${Math.ceil(l.uci.length / 2)} coups</div></div>${popTag(l, top[0])}</button>`).join("") : '<div class="muted">Aucune variante de la biblioth\xE8que ne passe par ces coups.</div>');
     res.querySelectorAll(".tr-line").forEach((b) => b.onclick = () => {
       const l = all[+b.dataset.line];
       pickVariants(l.family, l.id);
@@ -6579,22 +6583,30 @@ async function pickVariants(family, focus = null) {
   const fl = all.filter((l) => l.family === family).sort((a, b) => (b.pop || 0) - (a.pop || 0) || a.uci.length - b.uci.length);
   const guess = /Defense|Defence|Countergambit/.test(family) ? "b" : "w";
   const isPop = (part) => POPULAR.some((k) => part.includes(k));
-  const score = (l) => {
-    const parts = (l.sub || "").split(", ").filter(Boolean);
-    if (parts.some((p) => !isPop(p) && /Gambit|Trap|Attack|Countergambit/.test(p))) return -9;
-    const n = l.uci.length;
-    return parts.filter(isPop).length * 2 - parts.filter((p) => !isPop(p)).length * 2 + (n >= 9 && n <= 20 ? 2 : 0) + (parts.length ? 0 : 1);
-  };
-  const hasPop = fl.some((l) => l.pop);
-  const ranked = hasPop ? fl.filter((l) => l.uci.length >= 5 && l.pop > 0).map((l) => [l, l.pop]) : fl.map((l) => [l, score(l)]).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1] || b[0].uci.length - a[0].uci.length);
+  const headOf = (l) => (l.sub || "").split(", ")[0];
+  const heads = /* @__PURE__ */ new Map();
+  for (const l of fl) {
+    if (!l.sub) continue;
+    const h = headOf(l);
+    heads.set(h, Math.max(heads.get(h) || 0, l.pop || 0) + (isPop(h) ? 0.5 : 0));
+  }
+  const hasGambit = (l) => (l.sub || "").split(", ").some((p) => !isPop(p) && /Gambit|Trap|Countergambit/.test(p));
   const def = /* @__PURE__ */ new Set();
-  for (const [l] of ranked) {
-    const head = (l.sub || "").split(", ")[0];
-    if ([...def].some((id) => (all[id].sub || "").split(", ")[0] === head)) continue;
-    def.add(l.id);
-    if (def.size >= 8) break;
+  const sc = (l) => Math.log((l.pop || 0) + 1) + 0.3 * l.uci.length + (/Main Line/.test(l.sub || "") ? 2 : 0);
+  const order = [...heads].sort((x, y) => y[1] - x[1]).map(([h]) => h);
+  for (const min of [9, 6]) {
+    for (const h of order) {
+      if (def.size >= 8 || [...def].some((id) => headOf(all[id]) === h)) continue;
+      const cand = fl.filter((l) => headOf(l) === h && !hasGambit(l) && l.uci.length >= min);
+      const pick = cand.sort((x, y) => sc(y) - sc(x))[0];
+      if (pick) def.add(pick.id);
+    }
+    if (def.size >= 5) break;
   }
   if (!def.size && fl[0]) def.add(fl[0].id);
+  const existing0 = ST.reps.find((r) => r.family === family);
+  const chosen = new Set(existing0 ? existing0.lines : def);
+  fl.sort((a, b) => chosen.has(b.id) - chosen.has(a.id));
   const m = $2("trMain");
   m.innerHTML = `
     <div class="tr-pagehead"><button class="tr-icon" id="trBack" aria-label="Retour">\u2190</button><div class="tr-hero-title">${esc(famFr(family))}</div></div>
@@ -6602,7 +6614,7 @@ async function pickVariants(family, focus = null) {
     <label><input type="radio" name="trCol" value="b" ${guess === "b" ? "checked" : ""}><span>\u265A Avec les Noirs</span></label></div>
     <div class="tr-sec"><span>Variantes \xE0 apprendre</span><span class="muted small" id="trCount"></span></div>
     <div class="muted small" style="margin:-4px 2px 8px">Class\xE9es de la plus jou\xE9e \xE0 la plus rare (nombre de parties sur Lichess).</div>
-    <div class="tr-list">${fl.map((l) => `<label class="tr-line"><input type="checkbox" value="${l.id}" ${def.has(l.id) ? "checked" : ""}><div class="tr-line-txt"><div class="nm">${esc(lineName(l))}</div><div class="muted small">${esc(sanOf(l.base))}${l.uci.length > l.base.length ? ` \xB7 ligne de ${Math.ceil(l.uci.length / 2)} coups` : ""}</div></div>${popTag(l, fl[0])}</label>`).join("")}</div>
+    <div class="tr-list">${fl.map((l) => `<label class="tr-line"><input type="checkbox" value="${l.id}" ${def.has(l.id) ? "checked" : ""}><div class="tr-line-txt"><div class="nm">${esc(lineName(l))}</div><div class="muted small">${esc(sanOf(l.base, 40))} \xB7 ${Math.ceil(l.uci.length / 2)} coups</div></div>${popTag(l, fl[0])}</label>`).join("")}</div>
     <div class="tr-sticky"><button class="btn3d" id="trSave">Apprendre cette ouverture</button></div>`;
   const count = () => {
     $2("trCount").textContent = `${m.querySelectorAll("input[type=checkbox]:checked").length} coch\xE9e(s)`;
@@ -6693,13 +6705,26 @@ var fenAt = (uci, n) => {
   return g.fen();
 };
 var sleep2 = (ms) => new Promise((r) => setTimeout(r, ms));
-async function startLearn(rep, line, { review = false, queue = null } = {}) {
+async function startLearn(rep, line, { review = false, queue = null, course = null } = {}) {
   await lines();
   openEx(`${review ? "R\xE9vision" : "Apprendre"} \xB7 ${lineName(line)}`);
-  return quiz(rep, line, { learning: !review, queue });
+  return quiz(rep, line, { learning: !review, queue, course });
+}
+async function startCourse(rep, first = null) {
+  const all = await lines();
+  const ls = leaves(all, rep.lines);
+  const n = ls.length;
+  const run = (pref) => {
+    const rest = ls.filter((l2) => !cardOf(rep, l2.id).learned);
+    const l = (pref && rest.includes(pref) ? pref : null) || rest[0];
+    if (!l) return home();
+    const k = ls.filter((x) => cardOf(rep, x.id).learned).length + 1;
+    startLearn(rep, l, { queue: rest.length > 1 ? [() => run()] : null, course: { k, n } });
+  };
+  run(first);
 }
 var myPlies = (rep, line) => line.uci.map((u, k) => k % 2 === 0 === (rep.color === "w") ? k : -1).filter((k) => k >= 0);
-function quiz(rep, line, { learning = false, queue = null } = {}) {
+function quiz(rep, line, { learning = false, queue = null, course = null } = {}) {
   const N2 = line.uci.length;
   const card = cardOf(rep, line.id);
   const all = LINES2 || [];
@@ -6713,7 +6738,7 @@ function quiz(rep, line, { learning = false, queue = null } = {}) {
   const missed = [];
   let i = 0, tries = 0, note = "";
   let fix = null;
-  const title = learning ? "Apprendre" : "R\xE9vision";
+  const title = course ? `Variante ${course.k}/${course.n}` : learning ? "Apprendre" : "R\xE9vision";
   const label = () => {
     if (fix) return progress(`Coups rat\xE9s \xB7 encore ${fix.length}`, 1 - fix.length / Math.max(1, missed.length));
     const d = mine.filter((k) => k < i).length;
@@ -6846,16 +6871,17 @@ function quiz(rep, line, { learning = false, queue = null } = {}) {
     markActivity(wasNew ? { newId: line.id } : {});
     header();
     const next = queue?.shift();
-    actions(next ? [["Variante suivante \u2192", () => next(), true]] : [["\u21BB Recommencer", () => quiz(rep, line, { learning })], ["Termin\xE9", home, true]]);
+    if (course && !next) msg(`${errors ? "Ligne termin\xE9e." : "Bravo, aucune erreur !"} <b>Tu as appris toutes les variantes de ton r\xE9pertoire !</b> Elles reviendront dans les r\xE9visions des prochains jours.`, "good");
+    actions(next ? [["Variante suivante \u2192", () => next(), true]] : [["\u21BB Recommencer", () => quiz(rep, line, { learning, course })], ["Termin\xE9", home, true]]);
   };
   advance();
 }
-async function startDaily() {
+async function startDaily({ reviewsOnly = false } = {}) {
   const all = await lines();
   const rep = activeRep();
   const run = () => {
     const t = todo(rep, all);
-    const l = t.due[0] || t.fresh[0];
+    const l = t.due[0] || (reviewsOnly ? null : t.fresh[0]);
     if (!l) return home();
     const review = !!t.due.length;
     startLearn(rep, l, { review, queue: [run] });
