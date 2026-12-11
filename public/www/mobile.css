@@ -374,3 +374,8 @@ body.tr-full .tr-ex > .tr-moves { grid-row: 4; align-self: start; min-height: 0;
 body.tr-full .tr-ex > .tr-prog { grid-row: 5; margin-top: 0; }
 body.tr-full .tr-ex > .tr-actions { grid-row: 6; }
 @media (min-width: 861px) { body.tr-full .tr-ex > .tr-board { width: min(560px, 58dvh); } }
+/* ligne complète : liste des coups cliquable */
+.tr-moves .tr-mv { cursor: pointer; padding: 1px 3px; border-radius: 4px; }
+.tr-moves .tr-mv.next { opacity: .55; }
+.tr-moves .tr-mv.cur { background: #81b64c; color: #fff; font-weight: 800; }
+body.tr-full .tr-ex > .tr-moves { overflow-y: auto; font-size: 14px; line-height: 1.7; }
