@@ -4960,7 +4960,9 @@ var UA = "local-chess-analysis/2.0";
 async function fetchJSON(url, { retries = 4, timeout = 2e4 } = {}) {
   for (let attempt = 0; ; attempt++) {
     try {
-      const r = await fetch(url, { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(timeout) });
+      const browser = typeof window !== "undefined";
+      const signal = typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(timeout) : void 0;
+      const r = await fetch(url, browser ? { signal } : { headers: { "User-Agent": UA, Accept: "application/json" }, signal });
       if (r.status === 404) return null;
       if (r.status === 429) {
         const err = new Error("429");
@@ -6012,7 +6014,7 @@ function subFr(s) {
 var lineName = (l) => l.sub ? subFr(l.sub) : "Ligne principale";
 var LINES2 = null;
 async function lines() {
-  if (!LINES2) LINES2 = (await (await fetch(new URL("openings-lines.json", import.meta.url))).json()).map((l, id) => ({ id, ...l, uci: l.uci.split(" ") }));
+  if (!LINES2) LINES2 = (await (await fetch(new URL("openings-lines.json", import.meta.url))).json()).map((l, id) => ({ id, ...l, base: l.uci.split(" "), uci: (l.ext ? l.uci + " " + l.ext : l.uci).split(" ") }));
   return LINES2;
 }
 function load() {
@@ -6035,7 +6037,7 @@ var activeRep = () => repOf(ST.active) || ST.reps[0] || null;
 var cardOf = (rep, lineId) => ST.cards[rep.id + ":" + lineId] ||= { box: 0, due: null, learned: false, ok: 0, ko: 0 };
 function leaves(all, ids) {
   const sel = ids.map((i) => all[i]);
-  return sel.filter((l) => !sel.some((o) => o !== l && o.uci.length > l.uci.length && l.uci.every((m, k) => o.uci[k] === m)));
+  return sel.filter((l) => !sel.some((o) => o !== l && (o.uci.length > l.uci.length || o.uci.length === l.uci.length && o.base.length > l.base.length) && l.uci.every((m, k) => o.uci[k] === m)));
 }
 function todo(rep, all) {
   const day = today();
@@ -6094,8 +6096,8 @@ function explain2(fen, uci, all, history = []) {
     return "";
   }
   const parts = [explainMove(fen, uci, history)];
-  const named = all.find((l) => l.uci.length === movesPlayed(fen) + 1 && samePos(l, g));
-  const prev = history.length ? [...all].reverse().find((l) => l.uci.length <= history.length && l.uci.every((u, k) => history[k] === u)) : null;
+  const named = all.find((l) => l.base.length === movesPlayed(fen) + 1 && samePos(l, g));
+  const prev = history.length ? [...all].reverse().find((l) => l.base.length <= history.length && l.base.every((u, k) => history[k] === u)) : null;
   const same = prev && named && famFr(prev.family) === famFr(named.family) && (prev.sub || "") === (named.sub || "");
   if (named && !same) parts.push(`On arrive dans \xAB ${famFr(named.family)}${named.sub ? " \u2013 " + subFr(named.sub) : ""} \xBB.`);
   return parts.join(" ");
@@ -6103,7 +6105,7 @@ function explain2(fen, uci, all, history = []) {
 var movesPlayed = (fen) => (+fen.split(" ")[5] - 1) * 2 + (fen.split(" ")[1] === "b" ? 1 : 0);
 function samePos(line, g) {
   const r = new Chess();
-  for (const u of line.uci) r.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+  for (const u of line.base) r.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
   return r.fen().split(" ").slice(0, 4).join(" ") === g.fen().split(" ").slice(0, 4).join(" ");
 }
 var GLYPH = { k: "\u265A", q: "\u265B", r: "\u265C", b: "\u265D", n: "\u265E", p: "\u265F" };
@@ -6446,7 +6448,7 @@ async function pickOpening() {
     const f = fams.get(l.family) || { family: l.family, n: 0, first: l, pop: 0 };
     f.n++;
     f.pop = Math.max(f.pop, l.pop || 0);
-    if (l.uci.length < f.first.uci.length || !l.sub && f.first.sub) f.first = l;
+    if (l.base.length < f.first.base.length || !l.sub && f.first.sub) f.first = l;
     fams.set(l.family, f);
   }
   const list = [...fams.values()].sort((a, b) => b.pop - a.pop || b.n - a.n);
