@@ -6483,9 +6483,9 @@ async function pickOpening() {
   draw();
 }
 function popTag(l, top) {
-  if (!l.pop || !top?.pop) return '<span class="tr-pop muted small">rare</span>';
+  if (!l.pop || !top?.pop) return '<span class="tr-popu muted small">rare</span>';
   const n = l.pop >= 1e3 ? Math.round(l.pop / 100) / 10 + " k" : String(l.pop);
-  return `<span class="tr-pop small" title="Parties jou\xE9es sur Lichess"><i style="width:${Math.max(6, Math.round(100 * l.pop / top.pop))}%"></i>${n}</span>`;
+  return `<span class="tr-popu small" title="Parties jou\xE9es sur Lichess"><i style="width:${Math.max(6, Math.round(100 * l.pop / top.pop))}%"></i>${n}</span>`;
 }
 async function pickVariants(family) {
   const all = await lines();
