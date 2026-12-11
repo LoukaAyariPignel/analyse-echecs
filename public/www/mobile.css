@@ -338,7 +338,13 @@ body.rvm-step .rv-alt { display: block; }
   body.tr-full #tab-training { max-width: 720px; }
   .tr-board { --bs: min(560px, 62vh); }
   body.rv-on main { flex-direction: column; align-items: center; }
-  body.rvm-sum .rv-sum { max-width: 640px; margin: 0 auto; }
+  /* bilan : l'échiquier à gauche, le tableau à droite (comme sur ordinateur chez les sites d'échecs) */
+  body.rvm-sum { --bs: min(calc(100dvh - 150px), calc(100vw - 560px)); }
+  body.rvm-sum main { flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: flex-start; align-content: flex-start; gap: 10px 28px; }
+  body.rvm-sum .rv-top { flex: 0 0 100%; }
+  body.rvm-sum .board-col { display: flex !important; order: 1; }
+  body.rvm-sum .rv-sum { order: 2; width: 440px; max-width: 440px; margin: 0; padding: 0 0 16px; }
+  body.rvm-sum .rv-sticky { position: sticky; bottom: 16px; left: auto !important; right: auto !important; width: 100%; transform: none; }
   .rv-sticky, .tr-sticky { left: 50% !important; right: auto !important; width: min(640px, calc(100vw - 32px)); transform: translateX(-50%); }
   body:not(.tr-full):not(.rv-on) .tr-sticky { left: calc(50% + var(--nav-w) / 2) !important; }
   body.rv-on .rv-top { max-width: 900px; margin: 0 auto; }
