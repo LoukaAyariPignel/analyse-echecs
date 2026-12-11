@@ -6724,7 +6724,9 @@ async function startCourse(rep, first = null) {
   run(first);
 }
 var myPlies = (rep, line) => line.uci.map((u, k) => k % 2 === 0 === (rep.color === "w") ? k : -1).filter((k) => k >= 0);
-function quiz(rep, line, { learning = false, queue = null, course = null } = {}) {
+var MASTERY = 2;
+function quiz(rep, line, { learning = false, queue = null, course = null, run = 1, streak: streak2 = 0, firstErrors = null } = {}) {
+  const replay = learning && run > 1;
   const N2 = line.uci.length;
   const card = cardOf(rep, line.id);
   const all = LINES2 || [];
@@ -6736,13 +6738,14 @@ function quiz(rep, line, { learning = false, queue = null, course = null } = {})
   };
   const lastOf = (k) => k ? [line.uci[k - 1].slice(0, 2), line.uci[k - 1].slice(2, 4)] : [];
   const missed = [];
+  let errorsFirst = 0;
   let i = 0, tries = 0, note = "";
   let fix = null;
   const title = course ? `Variante ${course.k}/${course.n}` : learning ? "Apprendre" : "R\xE9vision";
   const label = () => {
     if (fix) return progress(`Coups rat\xE9s \xB7 encore ${fix.length}`, 1 - fix.length / Math.max(1, missed.length));
     const d = mine.filter((k) => k < i).length;
-    progress(`${title} \xB7 coup ${Math.min(d + 1, mine.length)}/${mine.length}`, d / Math.max(1, mine.length));
+    progress(`${title}${learning ? ` \xB7 ma\xEEtrise ${streak2}/${MASTERY}` : ""} \xB7 coup ${Math.min(d + 1, mine.length)}/${mine.length}`, d / Math.max(1, mine.length));
   };
   const ask = () => {
     tries = 0;
@@ -6752,7 +6755,7 @@ function quiz(rep, line, { learning = false, queue = null, course = null } = {})
     label();
     const parts = [];
     const first = !fix && i === mine[0];
-    if (first) parts.push(learning ? `<b>${esc(lineName(line))}</b><br>Joue la ligne <b>tout seul</b>. Si tu sors de la ligne, tu as un 2e essai ; ensuite je joue le coup pour toi et on y reviendra \xE0 la fin.` : "R\xE9vision : rejoue la ligne <b>de m\xE9moire</b>.");
+    if (first) parts.push(replay ? `<b>${esc(lineName(line))}</b><br>${streak2 ? `Encore une fois <b>sans faute</b> pour prouver que tu la ma\xEEtrises (${streak2}/${MASTERY}).` : "Rejoue toute la variante <b>de m\xE9moire</b>, sans faute cette fois."}` : learning ? `<b>${esc(lineName(line))}</b><br>Joue la ligne <b>tout seul</b>. Si tu sors de la ligne, tu as un 2e essai ; ensuite je joue le coup pour toi et on y reviendra \xE0 la fin.` : "R\xE9vision : rejoue la ligne <b>de m\xE9moire</b>.");
     if (note) parts.push(note);
     if (fix) parts.push(`On revient sur un coup rat\xE9. <b>Quel coup joues-tu ici ?</b>`);
     else if (!first) parts.push("\xC0 toi : quel est le coup suivant ?");
@@ -6768,7 +6771,7 @@ function quiz(rep, line, { learning = false, queue = null, course = null } = {})
       board.interactive = false;
       board.set(fenAt(line.uci, i), { hl: lastOf(i) });
       await sleep2(i ? 550 : 300);
-      if (learning) note += `${note ? "<br>" : ""}<b>Ton adversaire ${i ? "r\xE9pond" : "joue"} ${sanAt(i)}</b> : ${why(i)}`;
+      if (learning && !replay) note += `${note ? "<br>" : ""}<b>Ton adversaire ${i ? "r\xE9pond" : "joue"} ${sanAt(i)}</b> : ${why(i)}`;
       i++;
       return advance();
     }
@@ -6794,7 +6797,7 @@ function quiz(rep, line, { learning = false, queue = null, course = null } = {})
           return setTimeout(nextFix, 900);
         }
         if (tries && !missed.includes(i)) missed.push(i);
-        note = learning ? `<b>\u2713 ${sanAt(i)}</b> : ${why(i)}` : `<b>\u2713 ${sanAt(i)}</b>`;
+        note = learning && !replay ? `<b>\u2713 ${sanAt(i)}</b> : ${why(i)}` : `<b>\u2713 ${sanAt(i)}</b>`;
         i++;
         return setTimeout(advance, 500);
       }
@@ -6849,8 +6852,23 @@ function quiz(rep, line, { learning = false, queue = null, course = null } = {})
     const wasNew = !card.learned;
     const errors = missed.length;
     progress(`${title} \xB7 ${mine.length}/${mine.length}`, 1);
+    if (learning) {
+      const st = errors ? 0 : streak2 + 1;
+      const fe = firstErrors ?? errors;
+      if (st < MASTERY) {
+        const again = () => quiz(rep, line, { learning, queue, course, run: run + 1, streak: st, firstErrors: fe });
+        const dots = "\u25CF".repeat(st) + "\u25CB".repeat(MASTERY - st);
+        msg(`${note ? note + "<br>" : ""}${errors ? `<b>Pas encore ma\xEEtris\xE9e</b> : ${errors} coup${errors > 1 ? "s" : ""} rat\xE9${errors > 1 ? "s" : ""} (corrig\xE9${errors > 1 ? "s" : ""}). On rejoue toute la variante de m\xE9moire.` : `<b>Sans faute !</b> Encore ${MASTERY - st} fois pour \xEAtre s\xFBr que tu la ma\xEEtrises.`}<br>Ma\xEEtrise : <b>${dots}</b>`, errors ? "bad" : "good");
+        note = "";
+        sfx(errors ? "bad" : "ok");
+        actions([["\u21BB Rejouer la variante", again, true]]);
+        return;
+      }
+      errorsFirst = fe;
+    }
     card.learned = true;
-    if (errors === 0) {
+    const graded = learning ? errorsFirst : errors;
+    if (graded === 0) {
       card.box = wasNew || learning ? 1 : Math.min(INTERVALS.length - 1, card.box + 1);
       card.ok++;
     } else {
@@ -6861,9 +6879,10 @@ function quiz(rep, line, { learning = false, queue = null, course = null } = {})
     card.due = addDays(day, days);
     const when = `Prochaine r\xE9vision ${days === 1 ? "demain" : `dans ${days} jours`}.`;
     const fixedTxt = errors ? `Coups rat\xE9s corrig\xE9s (${errors}). ` : "";
-    msg(`${note ? note + "<br>" : ""}<b>${errors ? "Ligne termin\xE9e !" : "Bravo, aucune erreur !"}</b> ${fixedTxt}${when}`, errors ? "" : "good");
+    if (learning) msg(`${note ? note + "<br>" : ""}<b>Variante ma\xEEtris\xE9e !</b> ${MASTERY} fois de suite sans faute. ${when}`, "good");
+    else msg(`${note ? note + "<br>" : ""}<b>${errors ? "Ligne termin\xE9e !" : "Bravo, aucune erreur !"}</b> ${fixedTxt}${when}`, errors ? "" : "good");
     note = "";
-    if (!errors) setTimeout(() => {
+    if (!errors || learning) setTimeout(() => {
       sfx("win");
       confetti($2("trEx"));
     }, 250);
@@ -6871,7 +6890,7 @@ function quiz(rep, line, { learning = false, queue = null, course = null } = {})
     markActivity(wasNew ? { newId: line.id } : {});
     header();
     const next = queue?.shift();
-    if (course && !next) msg(`${errors ? "Ligne termin\xE9e." : "Bravo, aucune erreur !"} <b>Tu as appris toutes les variantes de ton r\xE9pertoire !</b> Elles reviendront dans les r\xE9visions des prochains jours.`, "good");
+    if (course && !next) msg(`<b>Variante ma\xEEtris\xE9e !</b> <b>Tu as appris toutes les variantes de ton r\xE9pertoire !</b> Elles reviendront dans les r\xE9visions des prochains jours.`, "good");
     actions(next ? [["Variante suivante \u2192", () => next(), true]] : [["\u21BB Recommencer", () => quiz(rep, line, { learning, course })], ["Termin\xE9", home, true]]);
   };
   advance();
