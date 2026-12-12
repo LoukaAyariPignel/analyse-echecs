@@ -6058,8 +6058,28 @@ function subFr(s) {
 }
 var lineName = (l) => l.sub ? subFr(l.sub) : "Ligne principale";
 var LINES2 = null;
+var FAMPOP = {};
 async function lines() {
-  if (!LINES2) LINES2 = (await (await fetch(new URL("openings-lines.json", import.meta.url))).json()).map((l, id) => ({ id, ...l, base: l.uci.split(" "), uci: (l.ext ? l.uci + " " + l.ext : l.uci).split(" ") }));
+  if (LINES2) return LINES2;
+  const [ls, fp] = await Promise.all([
+    fetch(new URL("openings-lines.json", import.meta.url)).then((r) => r.json()),
+    fetch(new URL("openings-families.json", import.meta.url)).then((r) => r.json()).catch(() => ({}))
+  ]);
+  LINES2 = ls.map((l, id) => ({ id, ...l, base: l.uci.split(" "), uci: l.uci.split(" ") }));
+  FAMPOP = fp;
+  let changed = false;
+  for (const r of ST.reps) {
+    const keep = r.lines.filter((id) => LINES2[id]?.t);
+    if (keep.length !== r.lines.length) {
+      changed = true;
+      r.lines = keep.length ? keep : defaultIds(LINES2, r.family);
+    }
+  }
+  for (const k of Object.keys(ST.cards)) if (!LINES2[+k.split(":")[1]]?.t) {
+    delete ST.cards[k];
+    changed = true;
+  }
+  if (changed) save();
   return LINES2;
 }
 function load() {
@@ -6497,13 +6517,15 @@ async function pickOpening() {
   const all = await lines();
   const fams = /* @__PURE__ */ new Map();
   for (const l of all) {
-    const f = fams.get(l.family) || { family: l.family, n: 0, first: l, pop: 0 };
-    f.n++;
-    f.pop = Math.max(f.pop, l.pop || 0);
+    const f = fams.get(l.family) || { family: l.family, n: 0, first: l, pop: FAMPOP[l.family] || 0 };
+    if (l.t) {
+      f.n++;
+      if (!FAMPOP[l.family]) f.pop = Math.max(f.pop, l.pop || 0);
+    }
     if (l.base.length < f.first.base.length || !l.sub && f.first.sub) f.first = l;
     fams.set(l.family, f);
   }
-  const list = [...fams.values()].sort((a, b) => b.pop - a.pop || b.n - a.n);
+  const list = [...fams.values()].filter((f) => f.n).sort((a, b) => b.pop - a.pop || b.n - a.n);
   document.body.classList.remove("tr-full");
   $2("trEx").classList.add("hidden");
   $2("trMain").classList.remove("hidden");
@@ -6563,7 +6585,7 @@ async function pickOpening() {
     nx.innerHTML = "";
     if ($2("trSPanel").classList.contains("hidden")) return false;
     const n = played.length;
-    const match = all.filter((l) => l.uci.length >= n && played.every((u, k) => l.uci[k] === u) && (!q || (famFr(l.family) + " " + l.family + " " + lineName(l)).toLowerCase().includes(q)));
+    const match = all.filter((l) => l.t && l.uci.length >= n && played.every((u, k) => l.uci[k] === u) && (!q || (famFr(l.family) + " " + l.family + " " + lineName(l)).toLowerCase().includes(q)));
     const next = /* @__PURE__ */ new Map();
     for (const l of match) if (l.uci[n]) next.set(l.uci[n], (next.get(l.uci[n]) || 0) + (l.pop || 0) + 1);
     const g0 = new Chess(fenAt(played, n));
@@ -6584,7 +6606,7 @@ async function pickOpening() {
     if (!on) return false;
     const here = [...all].filter((l) => l.base.length <= n && l.base.every((u, k) => played[k] === u)).sort((a, b) => b.base.length - a.base.length)[0];
     const top = [...match].sort((a, b) => (b.pop || 0) - (a.pop || 0) || a.base.length - b.base.length);
-    res.innerHTML = `<div class="tr-sec"><span>${here ? "Tu es dans : " + esc(famFr(here.family) + (here.sub ? " \u2013 " + subFr(here.sub) : "")) : "Position hors des ouvertures connues"}</span><span class="muted small">${match.length} variante${match.length > 1 ? "s" : ""}</span></div>` + (top.length ? top.slice(0, 40).map((l) => `<button class="tr-line" data-line="${l.id}"><div class="tr-line-txt"><div class="nm">${esc(famFr(l.family))}${l.sub ? " \u2013 " + esc(subFr(l.sub)) : ""}</div><div class="muted small">${esc(sanOf(l.base, 14))} \xB7 ${Math.ceil(l.uci.length / 2)} coups</div></div>${popTag(l, top[0])}</button>`).join("") : '<div class="muted">Aucune variante de la biblioth\xE8que ne passe par ces coups.</div>');
+    res.innerHTML = `<div class="tr-sec"><span>${here ? "Tu es dans : " + esc(famFr(here.family) + (here.sub ? " \u2013 " + subFr(here.sub) : "")) : "Position hors des ouvertures connues"}</span><span class="muted small">${match.length} variante${match.length > 1 ? "s" : ""}</span></div>` + (top.length ? top.slice(0, 40).map((l) => `<button class="tr-line" data-line="${l.id}"><div class="tr-line-txt"><div class="nm">${esc(famFr(l.family))}${l.sub ? " \u2013 " + esc(subFr(l.sub)) : ""}</div><div class="muted small">${esc(sanOf(l.base, 14))} \xB7 ${Math.ceil(l.uci.length / 2)} coup${l.uci.length > 2 ? "s" : ""}</div></div>${popTag(l, top[0])}</button>`).join("") : '<div class="muted">Aucune variante de la biblioth\xE8que ne passe par ces coups.</div>');
     res.querySelectorAll(".tr-line").forEach((b) => b.onclick = () => {
       const l = all[+b.dataset.line];
       pickVariants(l.family, l.id);
@@ -6619,10 +6641,8 @@ function popTag(l, top) {
   const n = l.pop >= 1e3 ? Math.round(l.pop / 100) / 10 + " k" : String(l.pop);
   return `<span class="tr-popu small" title="Parties jou\xE9es sur Lichess"><i style="width:${Math.max(6, Math.round(100 * l.pop / top.pop))}%"></i>${n}</span>`;
 }
-async function pickVariants(family, focus = null) {
-  const all = await lines();
-  const fl = all.filter((l) => l.family === family).sort((a, b) => (b.pop || 0) - (a.pop || 0) || a.uci.length - b.uci.length);
-  const guess = /Defense|Defence|Countergambit/.test(family) ? "b" : "w";
+function defaultIds(all, family) {
+  const fl = all.filter((l) => l.family === family && l.t).sort((a, b) => (b.pop || 0) - (a.pop || 0) || a.uci.length - b.uci.length);
   const isPop = (part) => POPULAR.some((k) => part.includes(k));
   const headOf = (l) => (l.sub || "").split(", ")[0];
   const heads = /* @__PURE__ */ new Map();
@@ -6635,16 +6655,24 @@ async function pickVariants(family, focus = null) {
   const def = /* @__PURE__ */ new Set();
   const sc = (l) => Math.log((l.pop || 0) + 1) + 0.3 * l.uci.length + (/Main Line/.test(l.sub || "") ? 2 : 0);
   const order = [...heads].sort((x, y) => y[1] - x[1]).map(([h]) => h);
-  for (const min of [9, 6]) {
+  const minPop = (fl[0]?.pop || 0) / 100;
+  for (const min of [9, 6, 0]) {
     for (const h of order) {
       if (def.size >= 8 || [...def].some((id) => headOf(all[id]) === h)) continue;
-      const cand = fl.filter((l) => headOf(l) === h && !hasGambit(l) && l.uci.length >= min);
+      const cand = fl.filter((l) => headOf(l) === h && !hasGambit(l) && l.uci.length >= min && (l.pop || 0) >= minPop);
       const pick = cand.sort((x, y) => sc(y) - sc(x))[0];
       if (pick) def.add(pick.id);
     }
     if (def.size >= 5) break;
   }
   if (!def.size && fl[0]) def.add(fl[0].id);
+  return [...def];
+}
+async function pickVariants(family, focus = null) {
+  const all = await lines();
+  const fl = all.filter((l) => l.family === family && l.t).sort((a, b) => (b.pop || 0) - (a.pop || 0) || a.uci.length - b.uci.length);
+  const def = new Set(defaultIds(all, family));
+  const guess = /Defense|Defence|Countergambit/.test(family) ? "b" : "w";
   const existing0 = ST.reps.find((r) => r.family === family);
   const chosen = new Set(existing0 ? existing0.lines : def);
   fl.sort((a, b) => chosen.has(b.id) - chosen.has(a.id));
@@ -6655,7 +6683,7 @@ async function pickVariants(family, focus = null) {
     <label><input type="radio" name="trCol" value="b" ${guess === "b" ? "checked" : ""}><span>\u265A Avec les Noirs</span></label></div>
     <div class="tr-sec"><span>Variantes \xE0 apprendre</span><span class="muted small" id="trCount"></span></div>
     <div class="muted small" style="margin:-4px 2px 8px">Class\xE9es de la plus jou\xE9e \xE0 la plus rare (nombre de parties sur Lichess).</div>
-    <div class="tr-list">${fl.map((l) => `<label class="tr-line"><input type="checkbox" value="${l.id}" ${def.has(l.id) ? "checked" : ""}><div class="tr-line-txt"><div class="nm">${esc(lineName(l))}</div><div class="muted small">${esc(sanOf(l.base, 40))} \xB7 ${Math.ceil(l.uci.length / 2)} coups</div></div>${popTag(l, fl[0])}</label>`).join("")}</div>
+    <div class="tr-list">${fl.map((l) => `<label class="tr-line"><input type="checkbox" value="${l.id}" ${def.has(l.id) ? "checked" : ""}><div class="tr-line-txt"><div class="nm">${esc(lineName(l))}</div><div class="muted small">${esc(sanOf(l.base, 40))} \xB7 ${Math.ceil(l.uci.length / 2)} coup${l.uci.length > 2 ? "s" : ""}</div></div>${popTag(l, fl[0])}</label>`).join("")}</div>
     <div class="tr-sticky"><button class="btn3d" id="trSave">Apprendre cette ouverture</button></div>`;
   const count = () => {
     $2("trCount").textContent = `${m.querySelectorAll("input[type=checkbox]:checked").length} coch\xE9e(s)`;
