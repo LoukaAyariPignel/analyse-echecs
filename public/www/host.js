@@ -5659,13 +5659,13 @@ var BAD_CLASSES = ["inaccuracy", "mistake", "miss", "blunder"];
 var LABELS = {
   book: "Th\xE9orie",
   brilliant: "Brillant",
-  great: "Tr\xE8s bon",
+  great: "Excellent",
   best: "Meilleur",
-  excellent: "Excellent",
+  excellent: "Tr\xE8s bien",
   good: "Bon",
   inaccuracy: "Impr\xE9cision",
   mistake: "Erreur",
-  miss: "Occasion manqu\xE9e",
+  miss: "Manqu\xE9",
   blunder: "Gaffe"
 };
 var PREC = (() => {

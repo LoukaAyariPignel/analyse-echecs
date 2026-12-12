@@ -9,13 +9,13 @@ const sanFr = (san) => san.replace(/[KQRBN]/g, (c) => FR[c]);
 const CLS = {
   book:       { label: 'Théorie',          sym: '📖', color: '#a88865' },
   brilliant:  { label: 'Brillant',         sym: '!!', color: '#1baca6' },
-  great:      { label: 'Très bon',         sym: '!',  color: '#5c8bb0' },
+  great:      { label: 'Excellent',        sym: '!',  color: '#5c8bb0' },
   best:       { label: 'Meilleur',         sym: '★',  color: '#81b64c' },
-  excellent:  { label: 'Excellent',        sym: '👍', color: '#96bc4b' },
+  excellent:  { label: 'Très bien',        sym: '👍', color: '#96bc4b' },
   good:       { label: 'Bon',              sym: '✓',  color: '#8aa27b' },
   inaccuracy: { label: 'Imprécision',      sym: '?!', color: '#f0c15c' },
   mistake:    { label: 'Erreur',           sym: '?',  color: '#e58f2a' },
-  miss:       { label: 'Occasion manquée', short: 'Manquée', sym: '✗', color: '#ff7769' },
+  miss:       { label: 'Manqué',           short: 'Manqué', sym: '✗', color: '#ff7769' },
   blunder:    { label: 'Gaffe',            sym: '??', color: '#ca3431' },
 };
 // Pastilles des coups : un rond de couleur avec un symbole blanc, dessinés ici (net à toutes les tailles).
@@ -36,8 +36,8 @@ function gradeIcon(cls, color) {
 for (const [c, k] of Object.entries(CLS)) k.svg = gradeIcon(c, k.color);
 const BAD = ['inaccuracy', 'mistake', 'miss', 'blunder'];
 const ARTICLE = {
-  book: 'un coup de théorie', brilliant: 'un coup brillant', great: 'un très bon coup', best: 'le meilleur coup',
-  excellent: 'un excellent coup', good: 'un bon coup', inaccuracy: 'une imprécision', mistake: 'une erreur',
+  book: 'un coup de théorie', brilliant: 'un coup brillant', great: 'un excellent coup', best: 'le meilleur coup',
+  excellent: 'un très bon coup', good: 'un bon coup', inaccuracy: 'une imprécision', mistake: 'une erreur',
   miss: 'une occasion manquée', blunder: 'une gaffe',
 };
 
