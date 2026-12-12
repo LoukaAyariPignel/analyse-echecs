@@ -6017,46 +6017,145 @@ var POPULAR = [
   "Short Variation"
 ];
 var famFr = (f) => FAMILY_FR[f] || f;
-var PHRASES = [
-  [/Two Knights/g, "des deux cavaliers"],
-  [/Three Knights/g, "des trois cavaliers"],
-  [/Four Knights/g, "des quatre cavaliers"],
-  [/Hungarian/g, "hongroise"],
-  [/Classical/g, "classique"],
-  [/Modern/g, "moderne"],
-  [/Exchange/g, "d'\xE9change"],
-  [/Advance/g, "d'avance"],
-  [/Closed/g, "ferm\xE9e"],
-  [/Open\b/g, "ouverte"],
-  [/Normal/g, "normale"],
-  [/Fianchetto/g, "fianchetto"],
-  [/Main Line/g, "ligne principale"],
-  [/^Knight$/g, "du cavalier"],
-  [/^Bishop$/g, "du fou"],
-  [/^Queen$/g, "de la dame"],
-  [/^King$/g, "du roi"],
-  [/^Pawn$/g, "du pion"],
-  [/^Rook$/g, "de la tour"],
-  [/Queen's/g, "de la dame"],
-  [/King's/g, "du roi"],
-  [/Center/g, "du centre"],
-  [/Central/g, "centrale"],
-  [/Symmetrical/g, "sym\xE9trique"],
-  [/Accelerated/g, "acc\xE9l\xE9r\xE9"],
-  [/Old/g, "ancienne"]
+var KINDS = {
+  // [français, féminin ?]
+  Variation: ["variante", 1],
+  Defense: ["d\xE9fense", 1],
+  Attack: ["attaque", 1],
+  Gambit: ["gambit", 0],
+  System: ["syst\xE8me", 0],
+  Countergambit: ["contre-gambit", 0],
+  Opening: ["ouverture", 1],
+  Line: ["ligne", 1],
+  Formation: ["formation", 1],
+  Trap: ["pi\xE8ge", 0],
+  Counterattack: ["contre-attaque", 1],
+  Game: ["partie", 1],
+  Sacrifice: ["sacrifice", 0],
+  Invitation: ["invitation", 1],
+  Mate: ["mat", 0],
+  Transfer: ["transfert", 0],
+  Hybrid: ["hybride", 0]
+};
+var COMPLEMENTS = [
+  // groupes de mots → complément
+  [/^King's Bishop$/, "du fou roi"],
+  [/^King's Knight$/, "du cavalier roi"],
+  [/^Queen's Knight$/, "du cavalier dame"],
+  [/^Queen's Bishop$/, "du fou dame"],
+  [/^King's English$/, "anglaise du roi"],
+  [/^Two Knights$/, "des deux cavaliers"],
+  [/^Three Knights$/, "des trois cavaliers"],
+  [/^Four Knights$/, "des quatre cavaliers"],
+  [/^Four Pawns$/, "des quatre pions"],
+  [/^Two Pawns$/, "des deux pions"],
+  [/^Exchange$/, "d'\xE9change"],
+  [/^Advance$/, "d'avance"],
+  [/^Retreat$/, "de retraite"],
+  [/^Endgame$/, "de finale"],
+  [/^Queen's$/, "de la dame"],
+  [/^King's$/, "du roi"],
+  [/^Center$/, "du centre"],
+  [/^Knight$/, "du cavalier"],
+  [/^Bishop$/, "du fou"],
+  [/^Queen$/, "de la dame"],
+  [/^King$/, "du roi"],
+  [/^Pawn$/, "du pion"],
+  [/^Rook$/, "de la tour"],
+  [/^Wing$/, "de l'aile"],
+  [/^Move Order$/, "d'ordre de coups"],
+  [/^Fianchetto$/, "fianchetto"],
+  [/^Double$/, "double"]
 ];
-var KINDS = { Variation: "variante", Defense: "d\xE9fense", Attack: "attaque", Gambit: "gambit", System: "syst\xE8me", Countergambit: "contre-gambit", Opening: "ouverture" };
-function subFr(s) {
-  return (s || "").split(", ").map((part) => {
-    let t = part.replace(/\bAccepted\b/, "").replace(/\bDeclined\b/, "").trim();
-    const suffix = /\bAccepted\b/.test(part) ? " accept\xE9" : /\bDeclined\b/.test(part) ? " refus\xE9" : "";
-    const m = t.match(/^(.*?)\s*\b(Variation|Defense|Attack|Gambit|System|Countergambit|Opening)$/);
-    if (m) t = KINDS[m[2]] + (m[1] ? " " + PHRASES.reduce((x, [a, b]) => x.replace(a, b), m[1]) : "");
-    else t = PHRASES.reduce((x, [a, b]) => x.replace(a, b), t);
-    return t + suffix;
-  }).join(", ").replace(/^./, (c) => c.toUpperCase());
+var ADJ = {
+  // [masculin, féminin]
+  Classical: ["classique", "classique"],
+  Modern: ["moderne", "moderne"],
+  Closed: ["ferm\xE9", "ferm\xE9e"],
+  Open: ["ouvert", "ouverte"],
+  Normal: ["normal", "normale"],
+  Accelerated: ["acc\xE9l\xE9r\xE9", "acc\xE9l\xE9r\xE9e"],
+  Symmetrical: ["sym\xE9trique", "sym\xE9trique"],
+  Central: ["central", "centrale"],
+  Old: ["ancien", "ancienne"],
+  Hungarian: ["hongrois", "hongroise"],
+  Main: ["principal", "principale"],
+  Delayed: ["retard\xE9", "retard\xE9e"],
+  Reversed: ["invers\xE9", "invers\xE9e"],
+  Deferred: ["diff\xE9r\xE9", "diff\xE9r\xE9e"],
+  Traditional: ["traditionnel", "traditionnelle"],
+  Improved: ["am\xE9lior\xE9", "am\xE9lior\xE9e"],
+  Hyperaccelerated: ["hyper-acc\xE9l\xE9r\xE9", "hyper-acc\xE9l\xE9r\xE9e"],
+  Quiet: ["calme", "calme"],
+  Fast: ["rapide", "rapide"],
+  Polish: ["polonais", "polonaise"],
+  Finnish: ["finlandais", "finlandaise"],
+  English: ["anglais", "anglaise"],
+  French: ["fran\xE7ais", "fran\xE7aise"],
+  Swiss: ["suisse", "suisse"],
+  Norwegian: ["norv\xE9gien", "norv\xE9gienne"],
+  Spanish: ["espagnol", "espagnole"],
+  Russian: ["russe", "russe"],
+  Dutch: ["hollandais", "hollandaise"],
+  Danish: ["danois", "danoise"],
+  Italian: ["italien", "italienne"],
+  Austrian: ["autrichien", "autrichienne"],
+  Swedish: ["su\xE9dois", "su\xE9doise"],
+  German: ["allemand", "allemande"],
+  Western: ["occidental", "occidentale"],
+  American: ["am\xE9ricain", "am\xE9ricaine"],
+  Yugoslav: ["yougoslave", "yougoslave"],
+  Brazilian: ["br\xE9silien", "br\xE9silienne"],
+  Mexican: ["mexicain", "mexicaine"]
+};
+function partFr(part) {
+  let t = part.trim();
+  const dfr = /\bDeferred$/.test(t);
+  t = t.replace(/\s*\bDeferred$/, "");
+  const acc = /\bAccepted$/.test(t), dec = /\bDeclined$/.test(t);
+  t = t.replace(/\s*\b(Accepted|Declined)$/, "");
+  if (/^Main ?[Ll]ine$/.test(t) || t === "Mainline") t = "Main Line";
+  const words = t.split(/\s+/);
+  let kind = null;
+  if (KINDS[words.at(-1)] && words.length > 0) kind = KINDS[words.pop()];
+  const names = [], comps = [], adjs = [];
+  for (let k = 0; k < words.length; k++) {
+    const two = words[k] + " " + (words[k + 1] || "");
+    const c2 = COMPLEMENTS.find(([re]) => re.test(two));
+    if (c2) {
+      comps.push(c2[1]);
+      k++;
+      continue;
+    }
+    const c1 = COMPLEMENTS.find(([re]) => re.test(words[k]));
+    if (c1) {
+      comps.push(c1[1]);
+      continue;
+    }
+    if (ADJ[words[k]]) {
+      adjs.push(words[k]);
+      continue;
+    }
+    names.push(words[k]);
+  }
+  const NAT = ["Polish", "Finnish", "English", "French", "Swiss", "Norwegian", "Spanish", "Russian", "Dutch", "Danish", "Italian", "Austrian", "Swedish", "German", "Western", "American", "Yugoslav", "Brazilian", "Mexican"];
+  if (!kind && !names.length && (comps.length || adjs.length) && !(adjs.length > 1 && adjs.some((a) => NAT.includes(a)))) kind = KINDS.Variation;
+  const end = (acc ? " accept\xE9" : dec ? " refus\xE9" : "") + (dfr ? " diff\xE9r\xE9" : "");
+  if (!kind) {
+    const simple = ["Reversed", "Accelerated", "Hyperaccelerated", "Double", "Delayed", "Old"];
+    if (names.length === 1 && !comps.length && adjs.length && adjs.every((a) => simple.includes(a))) return [names[0], ...adjs.map((a) => ADJ[a]?.[0] || "double")].join(" ") + end;
+    return words.join(" ") + end;
+  }
+  const fem = kind[1];
+  adjs.sort((a, b) => (b === "Main") - (a === "Main"));
+  const out = [kind[0], ...names, ...comps, ...adjs.map((a) => ADJ[a][fem ? 1 : 0])].join(" ");
+  return out + (acc ? fem ? " accept\xE9e" : " accept\xE9" : dec ? fem ? " refus\xE9e" : " refus\xE9" : "") + (dfr ? fem ? " diff\xE9r\xE9e" : " diff\xE9r\xE9" : "");
 }
-var lineName = (l) => l.sub ? subFr(l.sub) : "Ligne principale";
+function subFr(s) {
+  const t = (s || "").split(", ").map(partFr).join(", ").replace(/\bwith\b/g, "avec").replace(/\band\b/g, "et").replace(/\b([NBRQK])([a-h1-8]?x?[a-h][1-8])/g, (m, p, r) => ({ N: "C", B: "F", R: "T", Q: "D", K: "R" })[p] + r);
+  return /^[a-h][1-8x]/.test(t) ? t : t.replace(/^./, (c) => c.toUpperCase());
+}
+var lineName = (l) => (l.sub ? subFr(l.sub) : "Ligne principale") + (l.tag ? " \xB7 " + l.tag : "");
 var LINES2 = null;
 var FAMPOP = {};
 async function lines() {
@@ -6067,6 +6166,30 @@ async function lines() {
   ]);
   LINES2 = ls.map((l, id) => ({ id, ...l, base: l.uci.split(" "), uci: l.uci.split(" ") }));
   FAMPOP = fp;
+  const same = /* @__PURE__ */ new Map();
+  for (const l of LINES2) if (l.t) {
+    const k = l.family + "|" + lineName(l);
+    same.set(k, [...same.get(k) || [], l]);
+  }
+  for (const grp of same.values()) if (grp.length > 1) for (const l of grp) {
+    let i = l.uci.length - 1;
+    for (let k = 0; k < l.uci.length; k++) if (!grp.some((o) => o !== l && l.uci.slice(0, k + 1).every((m, j) => o.uci[j] === m))) {
+      i = k;
+      break;
+    }
+    const mv = sanOf(l.uci.slice(0, i + 1), 99).split(" ").at(-1);
+    l.tag = i % 2 === 0 ? mv : `${(i + 1) / 2}\u2026${mv}`;
+  }
+  for (const grp of same.values()) for (const l of grp) {
+    const twin = grp.find((o) => o !== l && o.tag === l.tag);
+    if (!twin) continue;
+    for (const x of [l, twin]) {
+      const i = x.uci.findIndex((m, j) => (l === x ? twin : l).uci[j] !== m);
+      if (i < 0) continue;
+      const mv = sanOf(x.uci.slice(0, i + 1), 99).split(" ").at(-1);
+      x.tag = ((i % 2 === 0 ? mv : `${(i + 1) / 2}\u2026${mv}`) + " " + x.tag).replace(/^(\d+)\.(\S+) \1…/, "$1.$2 ");
+    }
+  }
   let changed = false;
   for (const r of ST.reps) {
     const keep = r.lines.filter((id) => LINES2[id]?.t);
