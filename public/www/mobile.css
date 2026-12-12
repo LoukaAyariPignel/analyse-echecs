@@ -332,6 +332,8 @@ body.rvm-step .rv-alt { display: block; }
   /* entraînement, parties, réglages : une colonne lisible au centre */
   #tab-training, #tab-games, #tab-settings { max-width: 820px; margin: 0 auto; width: 100%; }
   body[data-tab="training"] .panel, body[data-tab="games"] .panel, body[data-tab="settings"] .panel { width: min(860px, 100%); height: auto; }
+  /* ces pages sont plus hautes que l'écran : la page doit défiler (sur PC, le corps de page était bloqué) */
+  body[data-tab="training"]:not(.rv-on), body[data-tab="games"]:not(.rv-on), body[data-tab="settings"]:not(.rv-on) { overflow-y: auto; height: auto; min-height: 100vh; }
   .tr-grid { grid-template-columns: repeat(4, 1fr); }
   /* écrans plein écran (exercice, bilan) : pas de menu */
   body.tr-full, body.rv-on { padding-left: 0; }
