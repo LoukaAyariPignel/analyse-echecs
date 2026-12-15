@@ -437,3 +437,11 @@ body.tr-full .tr-ex > .tr-board { width: min(100%, 58dvh, calc(100dvh - 300px));
 @media (min-width: 600px) and (orientation: landscape) and (max-height: 600px) {
   body.rvm-step { --bs: min(calc(100dvh - 150px), calc(100vw - 480px)); }
 }
+
+/* Bilan : qui doit jouer, et coups de la variante dans la bande */
+.rv-turn { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; opacity: .75; }
+.rv-dot { width: 11px; height: 11px; border-radius: 50%; border: 1px solid #888; flex: none; }
+.rv-dot.w { background: #fff; }
+.rv-dot.b { background: #222; }
+.rv-vtag { font-size: 11px; font-weight: 700; color: #81b64c; margin: 0 4px 0 8px; white-space: nowrap; }
+.rv-m.rv-vm { font-style: italic; color: #a9d47a; }

@@ -4485,11 +4485,14 @@ function ensureDom() {
 function step(d) {
   const A2 = globalThis.__app;
   explain = false;
-  if (A2.S.cur.line === "var") {
-    $("exitVar")?.click();
+  const S = A2.S;
+  if (S.cur.line === "var" && S.variation) {
+    if (d < 0) A2.setCursor(S.cur.i > 1 ? { line: "var", i: S.cur.i - 1 } : { line: "main", i: S.variation.from });
+    else if (S.cur.i < S.variation.nodes.length) A2.setCursor({ line: "var", i: S.cur.i + 1 });
     return;
   }
-  A2.goMain(A2.S.cur.i + d);
+  if (d > 0 && S.variation && S.cur.i === S.variation.from) return A2.setCursor({ line: "var", i: 1 });
+  A2.goMain(S.cur.i + d);
 }
 var me = (A2) => {
   const h = A2.S.game?.headers || {};
@@ -4751,16 +4754,24 @@ function renderStep(A2) {
         ${body ? `<div>${A2.esc(body)}</div>` : ""}${bestChip(A2, node2)}${more}`;
     }
   }
+  if (node2?.fen) {
+    const w = node2.fen.split(" ")[1] === "w";
+    msg2.insertAdjacentHTML("beforeend", `<div class="rv-turn"><span class="rv-dot ${w ? "w" : "b"}"></span>${S.cur.line === "var" ? "Ta variante \xB7 " : ""}Aux ${w ? "Blancs" : "Noirs"} de jouer</div>`);
+  }
   altArrow(A2, node2);
   const box = $("rvMoves");
   const cur = S.cur.line === "main" ? S.cur.i : -1;
-  box.innerHTML = S.game.moves.map((m, i) => {
-    const g = S.grades[i];
-    const ic = g && g.cls !== "good" ? `<span class="gi-s">${A2.CLS[g.cls].svg}</span>` : "";
-    return `${m.color === "w" ? `<span class="rv-num">${m.num}.</span>` : ""}<span class="rv-m${cur === i + 1 ? " cur" : ""}" data-i="${i + 1}">${ic}${figurine(A2.esc(m.san))}</span>`;
-  }).join("");
+  const V = S.variation;
+  const icon = (g) => g && g.cls !== "good" ? `<span class="gi-s">${A2.CLS[g.cls].svg}</span>` : "";
+  const mains = V ? S.game.moves.slice(0, V.from) : S.game.moves;
+  box.innerHTML = mains.map((m, i) => `${m.color === "w" ? `<span class="rv-num">${m.num}.</span>` : ""}<span class="rv-m${cur === i + 1 ? " cur" : ""}" data-i="${i + 1}">${icon(S.grades[i])}${figurine(A2.esc(m.san))}</span>`).join("") + (V ? '<span class="rv-vtag">Variante</span>' + V.nodes.map((n, k) => {
+    const m = n.move;
+    const num = m.color === "w" ? `<span class="rv-num">${m.num}.</span>` : k === 0 ? `<span class="rv-num">${m.num}\u2026</span>` : "";
+    return `${num}<span class="rv-m rv-vm${S.cur.line === "var" && S.cur.i === k + 1 ? " cur" : ""}" data-k="${k + 1}">${icon(n.grade)}${figurine(A2.esc(m.san))}</span>`;
+  }).join("") : "");
   box.querySelectorAll(".rv-m").forEach((el) => el.onclick = () => {
     explain = false;
+    if (el.dataset.k) return A2.setCursor({ line: "var", i: +el.dataset.k });
     A2.S.variation = null;
     A2.setCursor({ line: "main", i: +el.dataset.i });
   });
