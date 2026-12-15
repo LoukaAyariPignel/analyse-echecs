@@ -5964,58 +5964,6 @@ var FAMILY_FR = {
   "Rat Defense": "D\xE9fense du rat",
   "Robatsch Defense": "D\xE9fense Robatsch"
 };
-var POPULAR = [
-  "Main Line",
-  "Classical",
-  "Two Knights Defense",
-  "Giuoco Pian",
-  "Evans Gambit",
-  "Fried Liver",
-  "Knight Attack",
-  "Morphy Defense",
-  "Berlin Defense",
-  "Exchange Variation",
-  "Advance Variation",
-  "Open Sicilian",
-  "Najdorf",
-  "Dragon",
-  "Alapin Variation",
-  "Smith-Morra",
-  "Winawer",
-  "Tarrasch",
-  "Panov",
-  "Orthodox",
-  "S\xE4misch",
-  "Fianchetto",
-  "Modern Variation",
-  "Normal Variation",
-  "Steinitz",
-  "Scheveningen",
-  "Taimanov",
-  "Kan Variation",
-  "Rossolimo",
-  "Closed",
-  "Old Sicilian",
-  "Four Pawns",
-  "Rubinstein",
-  "Mieses Variation",
-  "Schmidt",
-  "Accelerated",
-  "Hungarian Defense",
-  "Scotch Gambit",
-  "Marshall",
-  "Chigorin",
-  "Slav",
-  "Nimzo",
-  "Catalan",
-  "Gruenfeld",
-  "Gr\xFCnfeld",
-  "Benoni",
-  "Botvinnik",
-  "Mainline",
-  "Two Pawns",
-  "Short Variation"
-];
 var famFr = (f) => FAMILY_FR[f] || f;
 var KINDS = {
   // [français, féminin ?]
@@ -6155,7 +6103,7 @@ function subFr(s) {
   const t = (s || "").split(", ").map(partFr).join(", ").replace(/\bwith\b/g, "avec").replace(/\band\b/g, "et").replace(/\b([NBRQK])([a-h1-8]?x?[a-h][1-8])/g, (m, p, r) => ({ N: "C", B: "F", R: "T", Q: "D", K: "R" })[p] + r);
   return /^[a-h][1-8x]/.test(t) ? t : t.replace(/^./, (c) => c.toUpperCase());
 }
-var lineName = (l) => (l.sub ? subFr(l.sub) : "Ligne principale") + (l.tag ? " \xB7 " + l.tag : "");
+var lineName = (l) => (l.sub ? subFr(l.sub) : l.t && l.uci.length > 6 ? "Ligne sans nom" : "Ligne principale") + (l.tag ? " \xB7 " + l.tag : "");
 var LINES2 = null;
 var FAMPOP = {};
 async function lines() {
@@ -6200,6 +6148,13 @@ async function lines() {
   }
   for (const k of Object.keys(ST.cards)) if (!LINES2[+k.split(":")[1]]?.t) {
     delete ST.cards[k];
+    changed = true;
+  }
+  if (ST.v !== 2) {
+    ST.v = 2;
+    ST.cards = {};
+    ST.notices = [];
+    for (const r of ST.reps) r.lines = defaultIds(LINES2, r.family);
     changed = true;
   }
   if (changed) save();
@@ -6761,35 +6716,11 @@ async function pickOpening() {
 }
 function popTag(l, top) {
   if (!l.pop || !top?.pop) return '<span class="tr-popu muted small">rare</span>';
-  const n = l.pop >= 1e3 ? Math.round(l.pop / 100) / 10 + " k" : String(l.pop);
-  return `<span class="tr-popu small" title="Parties jou\xE9es sur Lichess"><i style="width:${Math.max(6, Math.round(100 * l.pop / top.pop))}%"></i>${n}</span>`;
+  const n = l.pop >= 10 ? Math.round(l.pop) + " %" : l.pop >= 1 ? l.pop.toFixed(1).replace(".", ",") + " %" : "< 1 %";
+  return `<span class="tr-popu small" title="Chance de tomber sur cette ligne (choix de l'adversaire, d'apr\xE8s Lichess)"><i style="width:${Math.max(6, Math.round(100 * l.pop / top.pop))}%"></i>${n}</span>`;
 }
 function defaultIds(all, family) {
-  const fl = all.filter((l) => l.family === family && l.t).sort((a, b) => (b.pop || 0) - (a.pop || 0) || a.uci.length - b.uci.length);
-  const isPop = (part) => POPULAR.some((k) => part.includes(k));
-  const headOf = (l) => (l.sub || "").split(", ")[0];
-  const heads = /* @__PURE__ */ new Map();
-  for (const l of fl) {
-    if (!l.sub) continue;
-    const h = headOf(l);
-    heads.set(h, Math.max(heads.get(h) || 0, l.pop || 0) + (isPop(h) ? 0.5 : 0));
-  }
-  const hasGambit = (l) => (l.sub || "").split(", ").some((p) => !isPop(p) && /Gambit|Trap|Countergambit/.test(p));
-  const def = /* @__PURE__ */ new Set();
-  const sc = (l) => Math.log((l.pop || 0) + 1) + 0.3 * l.uci.length + (/Main Line/.test(l.sub || "") ? 2 : 0);
-  const order = [...heads].sort((x, y) => y[1] - x[1]).map(([h]) => h);
-  const minPop = (fl[0]?.pop || 0) / 100;
-  for (const min of [9, 6, 0]) {
-    for (const h of order) {
-      if (def.size >= 8 || [...def].some((id) => headOf(all[id]) === h)) continue;
-      const cand = fl.filter((l) => headOf(l) === h && !hasGambit(l) && l.uci.length >= min && (l.pop || 0) >= minPop);
-      const pick = cand.sort((x, y) => sc(y) - sc(x))[0];
-      if (pick) def.add(pick.id);
-    }
-    if (def.size >= 5) break;
-  }
-  if (!def.size && fl[0]) def.add(fl[0].id);
-  return [...def];
+  return all.filter((l) => l.family === family && l.t).sort((a, b) => (b.pop || 0) - (a.pop || 0) || a.uci.length - b.uci.length).slice(0, 20).map((l) => l.id);
 }
 async function pickVariants(family, focus = null) {
   const all = await lines();
@@ -6805,7 +6736,7 @@ async function pickVariants(family, focus = null) {
     <div class="tr-seg"><label><input type="radio" name="trCol" value="w" ${guess === "w" ? "checked" : ""}><span>\u2654 Avec les Blancs</span></label>
     <label><input type="radio" name="trCol" value="b" ${guess === "b" ? "checked" : ""}><span>\u265A Avec les Noirs</span></label></div>
     <div class="tr-sec"><span>Variantes \xE0 apprendre</span><span class="muted small" id="trCount"></span></div>
-    <div class="muted small" style="margin:-4px 2px 8px">Class\xE9es de la plus jou\xE9e \xE0 la plus rare (nombre de parties sur Lichess).</div>
+    <div class="muted small" style="margin:-4px 2px 8px">Class\xE9es selon ta chance de tomber dessus : seuls les choix de l'adversaire comptent (parties Lichess 1600+). Chaque ligne va jusqu'\xE0 la fin de la th\xE9orie.</div>
     <div class="tr-list">${fl.map((l) => `<label class="tr-line"><input type="checkbox" value="${l.id}" ${def.has(l.id) ? "checked" : ""}><div class="tr-line-txt"><div class="nm">${esc(lineName(l))}</div><div class="muted small">${esc(sanOf(l.base, 40))} \xB7 ${Math.ceil(l.uci.length / 2)} coup${l.uci.length > 2 ? "s" : ""}</div></div>${popTag(l, fl[0])}</label>`).join("")}</div>
     <div class="tr-sticky"><button class="btn3d" id="trSave">Apprendre cette ouverture</button></div>`;
   const count = () => {
@@ -6899,6 +6830,8 @@ var fenAt = (uci, n) => {
 var sleep2 = (ms) => new Promise((r) => setTimeout(r, ms));
 async function startLearn(rep, line, { review = false, queue = null, course = null } = {}) {
   await lines();
+  if (cardOf(rep, line.id).grow) review = false;
+  line = partLine(rep, line);
   openEx(`${review ? "R\xE9vision" : "Apprendre"} \xB7 ${lineName(line)}`);
   return quiz(rep, line, { learning: !review, queue, course });
 }
@@ -6916,6 +6849,13 @@ async function startCourse(rep, first = null) {
   run(first);
 }
 var myPlies = (rep, line) => line.uci.map((u, k) => k % 2 === 0 === (rep.color === "w") ? k : -1).filter((k) => k >= 0);
+var CHUNK = 4;
+function partLine(rep, line) {
+  const mine = myPlies(rep, line);
+  const part = Math.min(mine.length, cardOf(rep, line.id).part || CHUNK);
+  if (part >= mine.length) return line;
+  return { ...line, uci: line.uci.slice(0, mine[part - 1] + 1), partial: { part, total: mine.length } };
+}
 var MASTERY = 2;
 function quiz(rep, line, { learning = false, queue = null, course = null, run = 1, streak: streak2 = 0, firstErrors = null } = {}) {
   const replay = learning && run > 1;
@@ -6948,6 +6888,7 @@ function quiz(rep, line, { learning = false, queue = null, course = null, run = 
     const parts = [];
     const first = !fix && i === mine[0];
     if (first) parts.push(replay ? `<b>${esc(lineName(line))}</b><br>${streak2 ? `Encore une fois <b>sans faute</b> pour prouver que tu la ma\xEEtrises (${streak2}/${MASTERY}).` : "Rejoue toute la variante <b>de m\xE9moire</b>, sans faute cette fois."}` : learning ? `<b>${esc(lineName(line))}</b><br>Joue la ligne <b>tout seul</b>. Si tu sors de la ligne, tu as un 2e essai ; ensuite je joue le coup pour toi et on y reviendra \xE0 la fin.` : "R\xE9vision : rejoue la ligne <b>de m\xE9moire</b>.");
+    if (first && line.partial) parts.push(`<span class="muted small">Variante longue, apprise par morceaux : tes coups 1 \xE0 ${line.partial.part} sur ${line.partial.total}.</span>`);
     if (note) parts.push(note);
     if (fix) parts.push(`On revient sur un coup rat\xE9. <b>Quel coup joues-tu ici ?</b>`);
     else if (!first) parts.push("\xC0 toi : quel est le coup suivant ?");
@@ -7059,6 +7000,12 @@ function quiz(rep, line, { learning = false, queue = null, course = null, run = 
       errorsFirst = fe;
     }
     card.learned = true;
+    let grown = "";
+    if (learning && line.partial) {
+      card.part = line.partial.part + CHUNK;
+      card.grow = true;
+      grown = ` La suite de la variante (tes coups ${line.partial.part + 1} \xE0 ${Math.min(line.partial.total, line.partial.part + CHUNK)} sur ${line.partial.total}) s'ajoutera \xE0 ta prochaine r\xE9vision.`;
+    } else if (learning) card.grow = false;
     const graded = learning ? errorsFirst : errors;
     if (graded === 0) {
       card.box = wasNew || learning ? 1 : Math.min(INTERVALS.length - 1, card.box + 1);
@@ -7071,7 +7018,7 @@ function quiz(rep, line, { learning = false, queue = null, course = null, run = 
     card.due = addDays(day, days);
     const when = `Prochaine r\xE9vision ${days === 1 ? "demain" : `dans ${days} jours`}.`;
     const fixedTxt = errors ? `Coups rat\xE9s corrig\xE9s (${errors}). ` : "";
-    if (learning) msg(`${note ? note + "<br>" : ""}<b>Variante ma\xEEtris\xE9e !</b> ${MASTERY} fois de suite sans faute. ${when}`, "good");
+    if (learning) msg(`${note ? note + "<br>" : ""}<b>${line.partial ? "D\xE9but de la variante ma\xEEtris\xE9 !" : "Variante ma\xEEtris\xE9e !"}</b> ${MASTERY} fois de suite sans faute. ${when}${grown}`, "good");
     else msg(`${note ? note + "<br>" : ""}<b>${errors ? "Ligne termin\xE9e !" : "Bravo, aucune erreur !"}</b> ${fixedTxt}${when}`, errors ? "" : "good");
     note = "";
     if (!errors || learning) setTimeout(() => {
