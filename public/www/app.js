@@ -10,6 +10,7 @@ const CLS = {
   book:       { label: 'Théorie',          sym: '📖', color: '#a88865' },
   brilliant:  { label: 'Brillant',         sym: '!!', color: '#1baca6' },
   great:      { label: 'Excellent',        sym: '!',  color: '#5c8bb0' },
+  tricky:     { label: 'Astucieux',        sym: '!?', color: '#9b6fd6' },
   best:       { label: 'Meilleur',         sym: '★',  color: '#81b64c' },
   excellent:  { label: 'Très bien',        sym: '👍', color: '#96bc4b' },
   good:       { label: 'Bon',              sym: '✓',  color: '#8aa27b' },
@@ -29,6 +30,7 @@ function gradeIcon(cls, color) {
     best: `<path ${W} d="M10 3.4l2 4.3 4.7.5-3.5 3.2 1 4.6L10 13.7 5.8 16l1-4.6-3.5-3.2 4.7-.5z"/>`,
     excellent: `<path ${W} d="M4.6 9.3h2.3v6.2H4.6zM8 15.5V9.3l2.6-4.4c.9-.5 2 .1 1.8 1.2l-.5 2.4h3.1c1 0 1.7.9 1.4 1.8l-1.2 4.2c-.2.6-.8 1-1.4 1z"/>`,
     good: `<path ${S} d="M5.6 10.4l2.9 2.9 5.9-6.4"/>`,
+    tricky: txt('!?', 11),
     forced: `<path ${S} d="M5 10h9.4M10.6 6.2l3.8 3.8-3.8 3.8"/>`,
     inaccuracy: txt('?!', 11), mistake: txt('?', 13.5), blunder: txt('??', 11),
     miss: `<path ${S} d="M6.6 6.6l6.8 6.8M13.4 6.6l-6.8 6.8"/>`,
@@ -39,7 +41,7 @@ for (const [c, k] of Object.entries(CLS)) k.svg = gradeIcon(c, k.color);
 const BAD = ['inaccuracy', 'mistake', 'miss', 'blunder'];
 const ARTICLE = {
   book: 'un coup de théorie', brilliant: 'un coup brillant', great: 'un excellent coup', best: 'le meilleur coup',
-  excellent: 'un très bon coup', good: 'un bon coup', forced: 'un coup forcé', inaccuracy: 'une imprécision', mistake: 'une erreur',
+  excellent: 'un très bon coup', good: 'un bon coup', forced: 'un coup forcé', tricky: 'un coup astucieux', inaccuracy: 'une imprécision', mistake: 'une erreur',
   miss: 'une occasion manquée', blunder: 'une gaffe',
 };
 
@@ -548,6 +550,7 @@ function renderSummary() {
     <div class="val">${sum?.accuracy[c] != null ? sum.accuracy[c] : '…'}</div><div class="elo">${sum?.elo[c] ? '≈ ' + sum.elo[c] + ' Elo estimé' : '&nbsp;'}</div></div>`;
   let html = `<div class="acc-row">${box('w')}${box('b')}</div><div class="counts">`;
   for (const key of Object.keys(CLS)) {
+    if (key === 'forced') continue; // comme chess.com : pas de ligne « Forcé » dans le résumé
     const k = CLS[key];
     const n = (c) => counts[c][key] || 0;
     const cell = (c) => `<span class="n${n(c) ? ' click' : ' zero'}" data-c="${c}" data-k="${key}" title="${n(c) ? 'Aller au coup' : ''}">${n(c)}</span>`;

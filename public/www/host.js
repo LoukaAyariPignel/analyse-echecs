@@ -3643,6 +3643,63 @@ function isSacrifice(fen, uci, prevMove) {
   const cheapest = Math.min(...att.map((t) => VALUE[t]));
   return !defended || cheapest < moved;
 }
+function forkTargets(g, sq, me2) {
+  const opp = other(me2), piece = g.get(sq);
+  if (!piece) return [];
+  const out = [];
+  for (const p of piecesOf(g, opp)) {
+    if (!g.attackers(p.square, me2).includes(sq)) continue;
+    const undefended = g.attackers(p.square, opp).length === 0;
+    if (p.type === "k" || VALUE[p.type] > VALUE[piece.type] || undefended && p.type !== "p") out.push(p);
+  }
+  return out;
+}
+function passTurn(g, color) {
+  const f = g.fen().split(" ");
+  f[1] = color;
+  f[3] = "-";
+  try {
+    const x = new Chess(f.join(" "));
+    return x;
+  } catch {
+    return null;
+  }
+}
+function trickKind(fen, uci, prevMove) {
+  const g = new Chess(fen);
+  let mv;
+  try {
+    mv = g.move(uciMove(uci));
+  } catch {
+    return null;
+  }
+  if (prevMove && prevMove.captured && prevMove.to === mv.to) return null;
+  const fwd = mv.color === "w" ? 1 : -1;
+  if (mv.piece !== "p" && (+mv.to[1] - +mv.from[1]) * fwd < 0) return null;
+  if (g.isCheckmate()) return null;
+  if (isSacrifice(fen, uci, prevMove)) return "sacrifice";
+  const me2 = mv.color;
+  if (forkTargets(g, mv.to, me2).length >= 2) return "fourchette";
+  if (g.inCheck()) return null;
+  const hasMateThreat = (x) => !!x && x.moves({ verbose: true }).some((m) => {
+    x.move(m);
+    const ok = x.isCheckmate();
+    x.undo();
+    return ok;
+  });
+  const hasForkThreat = (x) => !!x && x.moves({ verbose: true }).some((m) => {
+    if (m.piece !== "n" && m.piece !== "q" && m.piece !== "b") return false;
+    x.move(m);
+    const t = forkTargets(x, m.to, me2);
+    const safe = x.attackers(m.to, other(me2)).length === 0;
+    x.undo();
+    return safe && t.length >= 2 && t.some((p) => p.type === "k" || p.type === "q" || p.type === "r");
+  });
+  const before = passTurn(new Chess(fen), me2), after = passTurn(g, me2);
+  if (hasMateThreat(after) && !hasMateThreat(before)) return "mat";
+  if (hasForkThreat(after) && !hasForkThreat(before)) return "fourchette";
+  return null;
+}
 
 // web/explain.mjs
 var VALUE2 = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
@@ -4399,9 +4456,9 @@ var mode = "sum";
 var lastKey = null;
 var showAll = false;
 var explain = false;
-var NOTABLE = ["brilliant", "great", "inaccuracy", "mistake", "miss", "blunder"];
+var NOTABLE = ["brilliant", "great", "tricky", "inaccuracy", "mistake", "miss", "blunder"];
 var MAIN_ROWS = ["best", "excellent", "good", "mistake", "miss", "blunder"];
-var ALL_ROWS = ["brilliant", "great", "best", "excellent", "good", "forced", "book", "inaccuracy", "mistake", "miss", "blunder"];
+var ALL_ROWS = ["brilliant", "great", "tricky", "best", "excellent", "good", "book", "inaccuracy", "mistake", "miss", "blunder"];
 var ICON = {
   bulb: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5a6.8 6.8 0 0 0-4 12.3c.7.5 1 1.2 1 2V18h6v-1.2c0-.8.4-1.5 1-2A6.8 6.8 0 0 0 12 2.5zM9.2 19.5h5.6v1a1.5 1.5 0 0 1-1.5 1.5h-2.6a1.5 1.5 0 0 1-1.5-1.5z"/></svg>',
   best: '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7" fill="none" stroke="currentColor" stroke-width="2.4"/><path fill="currentColor" d="M10.5 6.6l1.2 2.5 2.7.3-2 1.9.6 2.7-2.5-1.4-2.4 1.4.5-2.7-2-1.9 2.8-.3z"/><path stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M15.8 15.8l5 5"/></svg>',
@@ -4681,6 +4738,7 @@ function coachText(A2, node2) {
   const base = fx.length ? `${me2.fr} ${join22(fx.slice(0, 2))}.` : what ? `${me2.fr} ${what}.` : idea(fen, uci, ply);
   if (g.cls === "brilliant") return `${base} Un sacrifice brillant : la pi\xE8ce peut \xEAtre prise, mais la position tient !`;
   if (g.cls === "great") return `${base} C\u2019\xE9tait le seul coup qui gardait l\u2019\xE9quilibre \u2014 bien trouv\xE9 !${plan}`;
+  if (g.cls === "tricky") return `${base} Pas le meilleur coup, mais il tend un pi\xE8ge difficile \xE0 voir pour l\u2019adversaire${best ? " (le plus solide \xE9tait " + best.fr + ")" : ""}.`;
   if (g.cls === "forced") return "Seul coup l\xE9gal : il n\u2019y avait pas d\u2019autre choix.";
   if (g.cls === "best") return `${base}${plan || " " + pickFrom(["C\u2019est exactement le bon coup.", "Le moteur n\u2019aurait pas fait mieux.", "Le coup le plus pr\xE9cis.", "Parfait."], ply)}`;
   if (best) {
@@ -5676,6 +5734,7 @@ var LABELS = {
   excellent: "Tr\xE8s bien",
   good: "Bon",
   forced: "Forc\xE9",
+  tricky: "Astucieux",
   inaccuracy: "Impr\xE9cision",
   mistake: "Erreur",
   miss: "Manqu\xE9",
@@ -5692,6 +5751,7 @@ var PREC = (() => {
 })();
 var wpAcc = (v) => 50 + 50 * (2 / (1 + Math.exp(-PREC.k * v)) - 1);
 var moveAccuracy = (loss) => Math.max(0, Math.min(100, PREC.A * Math.exp(-PREC.B * loss) - (PREC.A - 100)));
+var TRICK_GAP = 15;
 function gradeMove(ctx) {
   const { pos, next, uci, color, elo, inBook, prevGrade, prevMove } = ctx;
   const sign = color === "w" ? 1 : -1;
@@ -5730,6 +5790,12 @@ function gradeMove(ctx) {
   const bm = best.mate != null ? sign * best.mate : null, pm = played.mate != null ? sign * played.mate : null;
   if (!isBest && bm > 0 && bm <= 3 && pm > 0 && pm >= bm + 1 && ["excellent", "good", "inaccuracy"].includes(cls)) cls = "miss";
   if (!isBest && pm != null && pm < 0 && pm >= -3 && !(bm != null && bm < 0) && ["excellent", "good", "inaccuracy", "miss"].includes(cls)) cls = "mistake";
+  const nl = next?.lines || [];
+  const oppGap = nl.length >= 2 ? wpAcc(-sign * nl[0].v) - wpAcc(-sign * nl[1].v) : 0;
+  if ((cls === "good" || cls === "inaccuracy") && oppGap >= TRICK_GAP && !pos.lines.some((l) => l.uci === uci)) {
+    const kind = trickKind(pos.fen, uci, prevMove);
+    if (kind && trickKind(pos.fen, best.uci, prevMove) !== kind) cls = "tricky";
+  }
   const grade = { cls, loss: +loss.toFixed(1), cpLoss, acc: +moveAccuracy(lossStd).toFixed(1), best: { uci: best.uci, fr: "" } };
   grade.comment = buildComment(pos, uci, cls, { best, played, second, loss, sign, prevTo: prevMove && prevMove.captured ? prevMove.to : null });
   grade.best.fr = grade.comment.bestFr;
@@ -5746,6 +5812,7 @@ function buildComment(pos, uci, cls, { best, played, second, loss, sign, prevTo:
   if (cls === "book") title = `${me2.fr} est un coup de th\xE9orie.`;
   else if (cls === "brilliant") title = `${me2.fr}!! Sacrifice juste : la pi\xE8ce peut \xEAtre prise, mais la position tient.`;
   else if (cls === "great") title = `${me2.fr} est le seul coup qui tient. Le 2e choix (${describe(fen, second.uci).fr}) donnait ${fmtScore(second)}.`;
+  else if (cls === "tricky") title = `${me2.fr} est astucieux : pas le meilleur coup, mais il tend un pi\xE8ge difficile \xE0 voir. Le meilleur \xE9tait ${b.fr} (${fmtScore(best)}).`;
   else if (cls === "forced") title = `${me2.fr} est forc\xE9 : c'\xE9tait le seul coup l\xE9gal.`;
   else if (cls === "best") title = `${me2.fr} est le meilleur coup.`;
   else if (cls === "excellent" || cls === "good") title = `${me2.fr} est ${cls === "excellent" ? "excellent" : "correct"}. Le meilleur \xE9tait ${b.fr} (${fmtScore(best)}).`;
