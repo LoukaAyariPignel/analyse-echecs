@@ -3717,7 +3717,7 @@ function isSacrificeWide(fen, uci, prevMove) {
   const now = hanging(g, mv.color).filter((p) => p.square !== mv.to && !was.has(p.square));
   const gained = mv.captured ? VALUE[mv.captured] : 0;
   if (g.inCheck()) return false;
-  return now.some((p) => VALUE[p.type] - gained >= 3);
+  return now.some((p) => VALUE[p.type] >= 5 && VALUE[p.type] - gained >= 3);
 }
 
 // web/explain.mjs
@@ -5797,7 +5797,7 @@ function gradeMove(ctx) {
   let cls;
   if (inBook && loss <= T[0]) cls = "book";
   else if (pos.legal === 1) cls = "forced";
-  else if (loss <= T[0] && wpPlayed >= 50 && (!second || W(sign * second.v) < 90) && isSacrificeWide(pos.fen, uci, prevMove) && material(pos.fen) > 8) cls = "brilliant";
+  else if (loss <= 0.5 && wpPlayed >= 50 && (!second || W(sign * second.v) < 90) && isSacrificeWide(pos.fen, uci, prevMove) && material(pos.fen) > 8) cls = "brilliant";
   else if (isBest && second && gap >= 20 && wpBest >= 30 && !recapture) cls = "great";
   else if (isBest || cpLoss <= SAME_CP && Math.abs(best.v) <= SAME_MAX && best.mate == null && played.mate == null) cls = "best";
   else if (loss <= T[0]) cls = "excellent";
