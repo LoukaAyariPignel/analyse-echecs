@@ -4406,15 +4406,15 @@ function facts(fen, uci, prevUci = null) {
   if (!rooksSee(b0) && rooksSee(g) && !mv.san.startsWith("O-O")) add(4, "connecte les tours");
   const bishops = (gg, c) => piecesOf2(gg, c).filter((p) => p.type === "b").length;
   if (mv.captured === "b" && bishops(g, me2) >= 2 && bishops(g, opp) < 2 && bishops(b0, opp) >= 2) add(6, "prend la paire de fous \xE0 l'adversaire");
-  const material = piecesOf2(g, "w").concat(piecesOf2(g, "b")).filter((p) => p.type !== "k" && p.type !== "p").reduce((t, p) => t + VALUE2[p.type], 0);
-  if (mv.piece === "k" && material <= 14 && !mv.san.startsWith("O-O")) {
+  const material2 = piecesOf2(g, "w").concat(piecesOf2(g, "b")).filter((p) => p.type !== "k" && p.type !== "p").reduce((t, p) => t + VALUE2[p.type], 0);
+  if (mv.piece === "k" && material2 <= 14 && !mv.san.startsWith("O-O")) {
     const dist = (sq) => {
       const [x, y] = fr(sq);
       return Math.max(Math.abs(x - 3.5), Math.abs(y - 3.5));
     };
     if (dist(mv.to) < dist(mv.from)) add(6, "active le roi : en finale, c'est une pi\xE8ce forte qui doit aller au centre");
   }
-  if (mv.piece !== "k" && mv.piece !== "p" && material > 14) {
+  if (mv.piece !== "k" && mv.piece !== "p" && material2 > 14) {
     const ksq = piecesOf2(g, opp).find((p) => p.type === "k")?.square;
     if (ksq) {
       const [kf, kr] = fr(ksq);
@@ -4458,7 +4458,7 @@ var showAll = false;
 var explain = false;
 var NOTABLE = ["brilliant", "great", "tricky", "inaccuracy", "mistake", "miss", "blunder"];
 var MAIN_ROWS = ["best", "excellent", "good", "mistake", "miss", "blunder"];
-var ALL_ROWS = ["brilliant", "great", "tricky", "best", "excellent", "good", "book", "inaccuracy", "mistake", "miss", "blunder"];
+var ALL_ROWS = ["brilliant", "great", "tricky", "book", "best", "excellent", "good", "inaccuracy", "mistake", "miss", "blunder"];
 var ICON = {
   bulb: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5a6.8 6.8 0 0 0-4 12.3c.7.5 1 1.2 1 2V18h6v-1.2c0-.8.4-1.5 1-2A6.8 6.8 0 0 0 12 2.5zM9.2 19.5h5.6v1a1.5 1.5 0 0 1-1.5 1.5h-2.6a1.5 1.5 0 0 1-1.5-1.5z"/></svg>',
   best: '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7" fill="none" stroke="currentColor" stroke-width="2.4"/><path fill="currentColor" d="M10.5 6.6l1.2 2.5 2.7.3-2 1.9.6 2.7-2.5-1.4-2.4 1.4.5-2.7-2-1.9 2.8-.3z"/><path stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M15.8 15.8l5 5"/></svg>',
@@ -5727,14 +5727,14 @@ async function analysePosition(engine2, fen, playedUci, opt = {}) {
 }
 var BAD_CLASSES = ["inaccuracy", "mistake", "miss", "blunder"];
 var LABELS = {
-  book: "Th\xE9orie",
+  book: "Th\xE9orique",
   brilliant: "Brillant",
   great: "Excellent",
   best: "Meilleur",
   excellent: "Tr\xE8s bien",
   good: "Bon",
   forced: "Forc\xE9",
-  tricky: "Astucieux",
+  tricky: "D\xE9licat",
   inaccuracy: "Impr\xE9cision",
   mistake: "Erreur",
   miss: "Manqu\xE9",
@@ -5751,6 +5751,9 @@ var PREC = (() => {
 })();
 var wpAcc = (v) => 50 + 50 * (2 / (1 + Math.exp(-PREC.k * v)) - 1);
 var moveAccuracy = (loss) => Math.max(0, Math.min(100, PREC.A * Math.exp(-PREC.B * loss) - (PREC.A - 100)));
+var material = (fen) => [...fen.split(" ")[0]].reduce((t, c) => t + ({ p: 1, n: 3, b: 3, r: 5, q: 9 }[c.toLowerCase()] || 0), 0);
+var SAME_CP = 0;
+var SAME_MAX = 200;
 var TRICK_GAP = 15;
 function gradeMove(ctx) {
   const { pos, next, uci, color, elo, inBook, prevGrade, prevMove } = ctx;
@@ -5775,9 +5778,9 @@ function gradeMove(ctx) {
   let cls;
   if (inBook && loss <= T[0]) cls = "book";
   else if (pos.legal === 1) cls = "forced";
-  else if (loss <= T[0] && wpPlayed >= 50 && wpBest < 95 && isSacrifice(pos.fen, uci, prevMove)) cls = "brilliant";
+  else if (loss <= T[0] && wpPlayed >= 50 && wpBest < 95 && isSacrifice(pos.fen, uci, prevMove) && material(pos.fen) > 8) cls = "brilliant";
   else if (isBest && second && gap >= 20 && wpBest >= 30 && !recapture) cls = "great";
-  else if (isBest) cls = "best";
+  else if (isBest || cpLoss <= SAME_CP && Math.abs(best.v) <= SAME_MAX && best.mate == null && played.mate == null) cls = "best";
   else if (loss <= T[0]) cls = "excellent";
   else if (loss <= T[1]) cls = "good";
   else {
@@ -5812,7 +5815,7 @@ function buildComment(pos, uci, cls, { best, played, second, loss, sign, prevTo:
   if (cls === "book") title = `${me2.fr} est un coup de th\xE9orie.`;
   else if (cls === "brilliant") title = `${me2.fr}!! Sacrifice juste : la pi\xE8ce peut \xEAtre prise, mais la position tient.`;
   else if (cls === "great") title = `${me2.fr} est le seul coup qui tient. Le 2e choix (${describe(fen, second.uci).fr}) donnait ${fmtScore(second)}.`;
-  else if (cls === "tricky") title = `${me2.fr} est astucieux : pas le meilleur coup, mais il tend un pi\xE8ge difficile \xE0 voir. Le meilleur \xE9tait ${b.fr} (${fmtScore(best)}).`;
+  else if (cls === "tricky") title = `${me2.fr} est d\xE9licat : pas le meilleur coup, mais il tend un pi\xE8ge difficile \xE0 voir. Le meilleur \xE9tait ${b.fr} (${fmtScore(best)}).`;
   else if (cls === "forced") title = `${me2.fr} est forc\xE9 : c'\xE9tait le seul coup l\xE9gal.`;
   else if (cls === "best") title = `${me2.fr} est le meilleur coup.`;
   else if (cls === "excellent" || cls === "good") title = `${me2.fr} est ${cls === "excellent" ? "excellent" : "correct"}. Le meilleur \xE9tait ${b.fr} (${fmtScore(best)}).`;

@@ -7,10 +7,10 @@ const FR = { K: 'R', Q: 'D', R: 'T', B: 'F', N: 'C' };
 const sanFr = (san) => san.replace(/[KQRBN]/g, (c) => FR[c]);
 
 const CLS = {
-  book:       { label: 'Théorie',          sym: '📖', color: '#a88865' },
   brilliant:  { label: 'Brillant',         sym: '!!', color: '#1baca6' },
   great:      { label: 'Excellent',        sym: '!',  color: '#5c8bb0' },
-  tricky:     { label: 'Astucieux',        sym: '!?', color: '#9b6fd6' },
+  tricky:     { label: 'Délicat',          sym: '!?', color: '#9b6fd6' },
+  book:       { label: 'Théorique',        sym: '📖', color: '#a88865' },
   best:       { label: 'Meilleur',         sym: '★',  color: '#81b64c' },
   excellent:  { label: 'Très bien',        sym: '👍', color: '#96bc4b' },
   good:       { label: 'Bon',              sym: '✓',  color: '#8aa27b' },
@@ -41,7 +41,7 @@ for (const [c, k] of Object.entries(CLS)) k.svg = gradeIcon(c, k.color);
 const BAD = ['inaccuracy', 'mistake', 'miss', 'blunder'];
 const ARTICLE = {
   book: 'un coup de théorie', brilliant: 'un coup brillant', great: 'un excellent coup', best: 'le meilleur coup',
-  excellent: 'un très bon coup', good: 'un bon coup', forced: 'un coup forcé', tricky: 'un coup astucieux', inaccuracy: 'une imprécision', mistake: 'une erreur',
+  excellent: 'un très bon coup', good: 'un bon coup', forced: 'un coup forcé', tricky: 'un coup délicat', inaccuracy: 'une imprécision', mistake: 'une erreur',
   miss: 'une occasion manquée', blunder: 'une gaffe',
 };
 
