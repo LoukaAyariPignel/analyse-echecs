@@ -5778,7 +5778,7 @@ function gradeMove(ctx) {
   let cls;
   if (inBook && loss <= T[0]) cls = "book";
   else if (pos.legal === 1) cls = "forced";
-  else if (loss <= T[0] && wpPlayed >= 50 && wpBest < 95 && isSacrifice(pos.fen, uci, prevMove) && material(pos.fen) > 8) cls = "brilliant";
+  else if (loss <= T[0] && wpPlayed >= 50 && (!second || W(sign * second.v) < 90) && isSacrifice(pos.fen, uci, prevMove) && material(pos.fen) > 8) cls = "brilliant";
   else if (isBest && second && gap >= 20 && wpBest >= 30 && !recapture) cls = "great";
   else if (isBest || cpLoss <= SAME_CP && Math.abs(best.v) <= SAME_MAX && best.mate == null && played.mate == null) cls = "best";
   else if (loss <= T[0]) cls = "excellent";
