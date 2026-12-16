@@ -431,6 +431,7 @@ function renderBoard() {
   if (S.sel) {
     for (const m of new Chess(fen).moves({ square: S.sel, verbose: true })) dests.set(m.to, !!m.captured);
   }
+  if (ANN.fen !== fen) { ANN.fen = fen; ANN.marks.clear(); ANN.arrows.clear(); }
   const board = $('board');
   board.innerHTML = '';
   for (let r = 0; r < 8; r++) {
@@ -442,6 +443,7 @@ function renderBoard() {
       sq.dataset.sq = name;
       if (last && (name === last.from || name === last.to)) sq.classList.add('hl');
       if (S.sel === name) sq.classList.add('sel');
+      if (ANN.marks.has(name)) { const c = ANN_COLORS[ANN.marks.get(name)].sq; sq.style.backgroundImage = `linear-gradient(${c},${c})`; }
       const ch = rows[fr][fc];
       if (ch !== '.') sq.appendChild(pieceEl(ch));
       if (dests.has(name)) sq.insertAdjacentHTML('beforeend', dests.get(name) ? '<span class="ring-move"></span>' : '<span class="dot-move"></span>');
@@ -455,7 +457,7 @@ function renderBoard() {
     }
   }
   const svg = $('arrows');
-  svg.querySelectorAll('line').forEach((l) => l.remove());
+  svg.querySelectorAll('line, .ann').forEach((l) => l.remove());
   const best = node?.pos?.lines?.[0]?.uci;
   if ($('showArrow').checked && best && !S.sel) {
     const [x1, y1] = squareXY(best.slice(0, 2));
@@ -470,6 +472,62 @@ function renderBoard() {
     line.setAttribute('marker-end', 'url(#headBest)');
     svg.appendChild(line);
   }
+  drawAnnArrows();
+}
+
+// ================================================================= annotations (clic droit, comme sur chess.com)
+// Clic droit sur une case : la colorer. Clic droit maintenu en glissant : une flèche.
+// Maj = vert, Ctrl = bleu, Alt = jaune. Clic gauche sur l'échiquier ou changement de position : tout s'efface.
+const ANN_COLORS = {
+  r: { sq: 'rgba(235,97,80,0.8)', ar: 'rgba(255,170,0,0.8)' },
+  g: { sq: 'rgba(172,206,89,0.8)', ar: 'rgba(159,207,63,0.8)' },
+  b: { sq: 'rgba(82,176,220,0.8)', ar: 'rgba(72,193,249,0.8)' },
+  y: { sq: 'rgba(246,246,105,0.8)', ar: 'rgba(240,210,60,0.85)' },
+};
+const ANN = { fen: null, marks: new Map(), arrows: new Map() };
+let annDrag = null;
+const annColor = (e) => (e.shiftKey ? 'g' : e.ctrlKey ? 'b' : e.altKey ? 'y' : 'r');
+
+function annArrowEl(from, to, color, preview) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const [x1, y1] = squareXY(from), [x2, y2] = squareXY(to);
+  const dx = x2 - x1, dy = y2 - y1;
+  const knight = (Math.abs(dx) === 1 && Math.abs(dy) === 2) || (Math.abs(dx) === 2 && Math.abs(dy) === 1);
+  // Cavalier : flèche en L (d'abord le grand côté), sinon flèche droite.
+  const pts = knight ? (Math.abs(dy) === 2 ? [[x1, y1], [x1, y2], [x2, y2]] : [[x1, y1], [x2, y1], [x2, y2]]) : [[x1, y1], [x2, y2]];
+  const W = 0.2, HEAD = 0.42, HW = 0.27;
+  const [ax, ay] = pts[pts.length - 2], [bx, by] = pts[pts.length - 1];
+  const L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L, nx = -uy, ny = ux;
+  const tip = [bx - ux * 0.08, by - uy * 0.08], base = [tip[0] - ux * HEAD, tip[1] - uy * HEAD];
+  const body = pts.slice(0, -1).map(([x, y], i) => (i === 0 ? [x + (pts[1][0] - x) / Math.hypot(pts[1][0] - x, pts[1][1] - y) * 0.15, y + (pts[1][1] - y) / Math.hypot(pts[1][0] - x, pts[1][1] - y) * 0.15] : [x, y]));
+  body.push(base);
+  const g = document.createElementNS(NS, 'g');
+  g.setAttribute('class', 'ann');
+  if (preview) g.setAttribute('opacity', '0.75');
+  const pl = document.createElementNS(NS, 'polyline');
+  pl.setAttribute('points', body.map((p) => p.join(',')).join(' '));
+  pl.setAttribute('fill', 'none');
+  pl.setAttribute('stroke', ANN_COLORS[color].ar);
+  pl.setAttribute('stroke-width', W);
+  pl.setAttribute('stroke-linejoin', 'miter');
+  const head = document.createElementNS(NS, 'polygon');
+  head.setAttribute('points', [tip, [base[0] + nx * HW, base[1] + ny * HW], [base[0] - nx * HW, base[1] - ny * HW]].map((p) => p.join(',')).join(' '));
+  head.setAttribute('fill', ANN_COLORS[color].ar);
+  g.append(pl, head);
+  return g;
+}
+
+function drawAnnArrows() {
+  const svg = $('arrows');
+  svg.querySelectorAll('.ann').forEach((l) => l.remove());
+  for (const [k, color] of ANN.arrows) svg.appendChild(annArrowEl(k.slice(0, 2), k.slice(2, 4), color));
+  if (annDrag && annDrag.to && annDrag.to !== annDrag.from) svg.appendChild(annArrowEl(annDrag.from, annDrag.to, annDrag.color, true));
+}
+
+function annClear() {
+  if (!ANN.marks.size && !ANN.arrows.size) return false;
+  ANN.marks.clear(); ANN.arrows.clear();
+  return true;
 }
 
 function renderEvalBar() {
@@ -677,7 +735,17 @@ function tryMove(from, to) {
 }
 
 let drag = null;
+$('board').addEventListener('contextmenu', (e) => e.preventDefault());
 $('board').addEventListener('pointerdown', (e) => {
+  if (e.button === 2 && e.pointerType === 'mouse') {
+    const sq = squareAt(e.clientX, e.clientY);
+    if (!sq) return;
+    e.preventDefault();
+    if (drag) { drag.ghost.remove(); drag.sqEl.classList.remove('dragging-from'); drag = null; }
+    annDrag = { from: sq, to: sq, color: annColor(e) };
+    return;
+  }
+  if (e.button === 0 && annClear()) renderBoard();
   const node = curNode();
   if (!node || e.button !== 0) return;
   const sq = squareAt(e.clientX, e.clientY);
@@ -705,6 +773,11 @@ $('board').addEventListener('pointerdown', (e) => {
   }
 });
 window.addEventListener('pointermove', (e) => {
+  if (annDrag) {
+    const to = squareAt(e.clientX, e.clientY) || annDrag.to;
+    if (to !== annDrag.to) { annDrag.to = to; drawAnnArrows(); }
+    return;
+  }
   if (!drag) return;
   if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 4) {
     drag.moved = true;
@@ -715,6 +788,19 @@ window.addEventListener('pointermove', (e) => {
   drag.ghost.style.top = e.clientY + 'px';
 });
 window.addEventListener('pointerup', (e) => {
+  if (annDrag && e.button === 2) {
+    const { from, color } = annDrag;
+    const to = squareAt(e.clientX, e.clientY);
+    annDrag = null;
+    if (to === from) {
+      if (ANN.marks.get(from) === color) ANN.marks.delete(from); else ANN.marks.set(from, color);
+    } else if (to) {
+      const k = from + to;
+      if (ANN.arrows.get(k) === color) ANN.arrows.delete(k); else ANN.arrows.set(k, color);
+    }
+    renderBoard();
+    return;
+  }
   if (!drag) return;
   const d = drag;
   drag = null;
