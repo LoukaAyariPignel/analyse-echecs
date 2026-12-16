@@ -6222,9 +6222,11 @@ async function lines() {
   LINES2 = ls.map((l, id) => ({ id, ...l, base: l.uci.split(" "), uci: l.uci.split(" ") }));
   FAMPOP = fp;
   const same = /* @__PURE__ */ new Map();
-  for (const l of LINES2) if (l.t) {
-    const k = l.family + "|" + lineName(l);
-    same.set(k, [...same.get(k) || [], l]);
+  if (!LINES2.some((l) => l.tag)) {
+    for (const l of LINES2) if (l.t) {
+      const k = l.family + "|" + lineName(l);
+      same.set(k, [...same.get(k) || [], l]);
+    }
   }
   for (const grp of same.values()) if (grp.length > 1) for (const l of grp) {
     let i = l.uci.length - 1;
