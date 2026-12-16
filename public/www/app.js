@@ -13,6 +13,7 @@ const CLS = {
   best:       { label: 'Meilleur',         sym: '★',  color: '#81b64c' },
   excellent:  { label: 'Très bien',        sym: '👍', color: '#96bc4b' },
   good:       { label: 'Bon',              sym: '✓',  color: '#8aa27b' },
+  forced:     { label: 'Forcé',            sym: '→',  color: '#97a3ab' },
   inaccuracy: { label: 'Imprécision',      sym: '?!', color: '#f0c15c' },
   mistake:    { label: 'Erreur',           sym: '?',  color: '#e58f2a' },
   miss:       { label: 'Manqué',           short: 'Manqué', sym: '✗', color: '#ff7769' },
@@ -28,6 +29,7 @@ function gradeIcon(cls, color) {
     best: `<path ${W} d="M10 3.4l2 4.3 4.7.5-3.5 3.2 1 4.6L10 13.7 5.8 16l1-4.6-3.5-3.2 4.7-.5z"/>`,
     excellent: `<path ${W} d="M4.6 9.3h2.3v6.2H4.6zM8 15.5V9.3l2.6-4.4c.9-.5 2 .1 1.8 1.2l-.5 2.4h3.1c1 0 1.7.9 1.4 1.8l-1.2 4.2c-.2.6-.8 1-1.4 1z"/>`,
     good: `<path ${S} d="M5.6 10.4l2.9 2.9 5.9-6.4"/>`,
+    forced: `<path ${S} d="M5 10h9.4M10.6 6.2l3.8 3.8-3.8 3.8"/>`,
     inaccuracy: txt('?!', 11), mistake: txt('?', 13.5), blunder: txt('??', 11),
     miss: `<path ${S} d="M6.6 6.6l6.8 6.8M13.4 6.6l-6.8 6.8"/>`,
   }[cls] || '';
@@ -37,7 +39,7 @@ for (const [c, k] of Object.entries(CLS)) k.svg = gradeIcon(c, k.color);
 const BAD = ['inaccuracy', 'mistake', 'miss', 'blunder'];
 const ARTICLE = {
   book: 'un coup de théorie', brilliant: 'un coup brillant', great: 'un excellent coup', best: 'le meilleur coup',
-  excellent: 'un très bon coup', good: 'un bon coup', inaccuracy: 'une imprécision', mistake: 'une erreur',
+  excellent: 'un très bon coup', good: 'un bon coup', forced: 'un coup forcé', inaccuracy: 'une imprécision', mistake: 'une erreur',
   miss: 'une occasion manquée', blunder: 'une gaffe',
 };
 

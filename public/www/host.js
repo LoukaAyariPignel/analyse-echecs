@@ -4401,7 +4401,7 @@ var showAll = false;
 var explain = false;
 var NOTABLE = ["brilliant", "great", "inaccuracy", "mistake", "miss", "blunder"];
 var MAIN_ROWS = ["best", "excellent", "good", "mistake", "miss", "blunder"];
-var ALL_ROWS = ["brilliant", "great", "best", "excellent", "good", "book", "inaccuracy", "mistake", "miss", "blunder"];
+var ALL_ROWS = ["brilliant", "great", "best", "excellent", "good", "forced", "book", "inaccuracy", "mistake", "miss", "blunder"];
 var ICON = {
   bulb: '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5a6.8 6.8 0 0 0-4 12.3c.7.5 1 1.2 1 2V18h6v-1.2c0-.8.4-1.5 1-2A6.8 6.8 0 0 0 12 2.5zM9.2 19.5h5.6v1a1.5 1.5 0 0 1-1.5 1.5h-2.6a1.5 1.5 0 0 1-1.5-1.5z"/></svg>',
   best: '<svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7" fill="none" stroke="currentColor" stroke-width="2.4"/><path fill="currentColor" d="M10.5 6.6l1.2 2.5 2.7.3-2 1.9.6 2.7-2.5-1.4-2.4 1.4.5-2.7-2-1.9 2.8-.3z"/><path stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M15.8 15.8l5 5"/></svg>',
@@ -4681,6 +4681,7 @@ function coachText(A2, node2) {
   const base = fx.length ? `${me2.fr} ${join22(fx.slice(0, 2))}.` : what ? `${me2.fr} ${what}.` : idea(fen, uci, ply);
   if (g.cls === "brilliant") return `${base} Un sacrifice brillant : la pi\xE8ce peut \xEAtre prise, mais la position tient !`;
   if (g.cls === "great") return `${base} C\u2019\xE9tait le seul coup qui gardait l\u2019\xE9quilibre \u2014 bien trouv\xE9 !${plan}`;
+  if (g.cls === "forced") return "Seul coup l\xE9gal : il n\u2019y avait pas d\u2019autre choix.";
   if (g.cls === "best") return `${base}${plan || " " + pickFrom(["C\u2019est exactement le bon coup.", "Le moteur n\u2019aurait pas fait mieux.", "Le coup le plus pr\xE9cis.", "Parfait."], ply)}`;
   if (best) {
     const bc = bestFx[0] || clause(best.notes);
@@ -5674,6 +5675,7 @@ var LABELS = {
   best: "Meilleur",
   excellent: "Tr\xE8s bien",
   good: "Bon",
+  forced: "Forc\xE9",
   inaccuracy: "Impr\xE9cision",
   mistake: "Erreur",
   miss: "Manqu\xE9",
@@ -5712,7 +5714,7 @@ function gradeMove(ctx) {
   const gap = second ? wpBest - W(sign * second.v) : 0;
   let cls;
   if (inBook && loss <= T[0]) cls = "book";
-  else if (pos.legal === 1) cls = "best";
+  else if (pos.legal === 1) cls = "forced";
   else if (loss <= T[0] && wpPlayed >= 50 && wpBest < 95 && isSacrifice(pos.fen, uci, prevMove)) cls = "brilliant";
   else if (isBest && second && gap >= 20 && wpBest >= 30 && !recapture) cls = "great";
   else if (isBest) cls = "best";
@@ -5721,9 +5723,13 @@ function gradeMove(ctx) {
   else {
     cls = loss <= T[2] ? "inaccuracy" : loss <= T[3] ? "mistake" : "blunder";
     const missedMate = best.mate != null && sign * best.mate > 0 && !(played.mate != null && sign * played.mate > 0);
-    const prevBad = prevGrade && ["mistake", "blunder", "miss"].includes(prevGrade.cls);
-    if ((prevBad && wpBest >= 65 || missedMate) && wpPlayed >= 40) cls = "miss";
+    const stdBest = wpAcc(sign * best.v), stdPlayed = wpAcc(sign * played.v);
+    const prevBad = prevGrade && prevGrade.cls !== "book" && (prevGrade.loss || 0) >= 9;
+    if (prevBad && stdBest >= 50 && stdPlayed >= 10 || missedMate && stdPlayed >= 40) cls = "miss";
   }
+  const bm = best.mate != null ? sign * best.mate : null, pm = played.mate != null ? sign * played.mate : null;
+  if (!isBest && bm > 0 && bm <= 3 && pm > 0 && pm >= bm + 1 && ["excellent", "good", "inaccuracy"].includes(cls)) cls = "miss";
+  if (!isBest && pm != null && pm < 0 && pm >= -3 && !(bm != null && bm < 0) && ["excellent", "good", "inaccuracy", "miss"].includes(cls)) cls = "mistake";
   const grade = { cls, loss: +loss.toFixed(1), cpLoss, acc: +moveAccuracy(lossStd).toFixed(1), best: { uci: best.uci, fr: "" } };
   grade.comment = buildComment(pos, uci, cls, { best, played, second, loss, sign, prevTo: prevMove && prevMove.captured ? prevMove.to : null });
   grade.best.fr = grade.comment.bestFr;
@@ -5740,7 +5746,8 @@ function buildComment(pos, uci, cls, { best, played, second, loss, sign, prevTo:
   if (cls === "book") title = `${me2.fr} est un coup de th\xE9orie.`;
   else if (cls === "brilliant") title = `${me2.fr}!! Sacrifice juste : la pi\xE8ce peut \xEAtre prise, mais la position tient.`;
   else if (cls === "great") title = `${me2.fr} est le seul coup qui tient. Le 2e choix (${describe(fen, second.uci).fr}) donnait ${fmtScore(second)}.`;
-  else if (cls === "best") title = pos.legal === 1 ? `${me2.fr} : seul coup l\xE9gal.` : `${me2.fr} est le meilleur coup.`;
+  else if (cls === "forced") title = `${me2.fr} est forc\xE9 : c'\xE9tait le seul coup l\xE9gal.`;
+  else if (cls === "best") title = `${me2.fr} est le meilleur coup.`;
   else if (cls === "excellent" || cls === "good") title = `${me2.fr} est ${cls === "excellent" ? "excellent" : "correct"}. Le meilleur \xE9tait ${b.fr} (${fmtScore(best)}).`;
   else {
     const what = { inaccuracy: "une impr\xE9cision", mistake: "une erreur", blunder: "une gaffe", miss: "une occasion manqu\xE9e" }[cls];
