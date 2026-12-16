@@ -3700,6 +3700,25 @@ function trickKind(fen, uci, prevMove) {
   if (hasForkThreat(after) && !hasForkThreat(before)) return "fourchette";
   return null;
 }
+function isSacrificeWide(fen, uci, prevMove) {
+  if (isSacrifice(fen, uci, prevMove)) return true;
+  const before = new Chess(fen);
+  let mv;
+  try {
+    mv = new Chess(fen).move(uciMove(uci));
+  } catch {
+    return false;
+  }
+  if (mv.piece === "k") return false;
+  const g = new Chess(fen);
+  g.move(uciMove(uci));
+  if (g.isCheckmate()) return false;
+  const was = new Set(hanging(before, mv.color).map((p) => p.square));
+  const now = hanging(g, mv.color).filter((p) => p.square !== mv.to && !was.has(p.square));
+  const gained = mv.captured ? VALUE[mv.captured] : 0;
+  if (g.inCheck()) return false;
+  return now.some((p) => VALUE[p.type] - gained >= 3);
+}
 
 // web/explain.mjs
 var VALUE2 = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
@@ -5778,7 +5797,7 @@ function gradeMove(ctx) {
   let cls;
   if (inBook && loss <= T[0]) cls = "book";
   else if (pos.legal === 1) cls = "forced";
-  else if (loss <= T[0] && wpPlayed >= 50 && (!second || W(sign * second.v) < 90) && isSacrifice(pos.fen, uci, prevMove) && material(pos.fen) > 8) cls = "brilliant";
+  else if (loss <= T[0] && wpPlayed >= 50 && (!second || W(sign * second.v) < 90) && isSacrificeWide(pos.fen, uci, prevMove) && material(pos.fen) > 8) cls = "brilliant";
   else if (isBest && second && gap >= 20 && wpBest >= 30 && !recapture) cls = "great";
   else if (isBest || cpLoss <= SAME_CP && Math.abs(best.v) <= SAME_MAX && best.mate == null && played.mate == null) cls = "best";
   else if (loss <= T[0]) cls = "excellent";
