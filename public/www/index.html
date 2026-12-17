@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Analyse locale d'échecs</title>
-  <link rel="stylesheet" href="app.css?v=mxq5qin2">
-  <link rel="stylesheet" href="mobile.css?v=mxq5qin2">
+  <link rel="stylesheet" href="app.css?v=mxr8ovmf">
+  <link rel="stylesheet" href="mobile.css?v=mxr8ovmf">
 </head>
 <body>
   <header>
@@ -139,7 +139,11 @@
     </aside>
   </main>
 
-  <script>
+  <script>(function(){try{var p=localStorage.getItem('diag-demarrage');if(p)localStorage.setItem('diag-demarrage-precedent',p);localStorage.removeItem('diag-demarrage')}catch(e){}var D=window.__diag={t0:performance.now(),marks:[],blocks:[]};
+window.__mark=function(n){D.marks.push([n,Math.round(performance.now()-D.t0)]);try{localStorage.setItem('diag-demarrage',JSON.stringify(D))}catch(e){}};
+try{new PerformanceObserver(function(l){l.getEntries().forEach(function(e){D.blocks.push([Math.round(e.startTime-D.t0),Math.round(e.duration)])});try{localStorage.setItem('diag-demarrage',JSON.stringify(D))}catch(e){}}).observe({type:'longtask',buffered:true})}catch(e){}
+})();</script>
+<script>
 (() => {
   const KEY = 'analyse-reglages';
   const store = JSON.parse(localStorage.getItem(KEY) || '{}');
@@ -160,7 +164,7 @@
   };
 })();
 </script>
-<script type="module" src="host.js?v=mxq5qin2"></script>
-<script type="module" src="app.js?v=mxq5qin2"></script>
+<script type="module" src="host.js?v=mxr8ovmf"></script>
+<script type="module" src="app.js?v=mxr8ovmf"></script>
 </body>
 </html>

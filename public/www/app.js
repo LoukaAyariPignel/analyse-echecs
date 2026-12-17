@@ -178,6 +178,7 @@ async function loadGames(refresh = false) {
     S.shown = 150;
     $('gamesStatus').textContent = `${r.count} parties terminées depuis la création du compte · ${list.filter((g) => g.analysed).length} déjà analysées`;
     renderGames();
+    globalThis.__mark?.('parties affichées');
   } catch (e) {
     $('gamesStatus').textContent = '';
     $('gameList').innerHTML = `<div class="empty">${esc(e.message)}</div>`;
@@ -957,6 +958,7 @@ async function main() {
 
   try {
     const hello = await Native.call('hello');
+    globalThis.__mark?.('moteur connecté');
     S.engine = hello.engine;
     setStatus(`${hello.engine} · ${hello.threads} cœurs`, 'ok');
     $('engineInfo').textContent = `Moteur : ${hello.engine}, ${hello.threads} cœurs sur ${hello.cores}, 3 variantes, 5 s maximum par position (comme chess.com).`;

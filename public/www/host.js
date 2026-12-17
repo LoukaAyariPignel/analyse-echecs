@@ -6216,7 +6216,7 @@ var FAMPOP = {};
 async function lines() {
   if (LINES2) return LINES2;
   const [ls, fp] = await Promise.all([
-    fetch(new URL("openings-lines.json", import.meta.url)).then((r) => r.json()),
+    fetch(new URL("openings-lines.json?v=" + (true ? "mxr8ovjq" : ""), import.meta.url)).then((r) => r.json()),
     fetch(new URL("openings-families.json", import.meta.url)).then((r) => r.json()).catch(() => ({}))
   ]);
   LINES2 = ls.map((l, id) => ({ id, ...l, base: l.uci.split(" "), uci: l.uci.split(" ") }));
@@ -6287,9 +6287,27 @@ function save() {
 var repOf = (id) => ST.reps.find((r) => r.id === id);
 var activeRep = () => repOf(ST.active) || ST.reps[0] || null;
 var cardOf = (rep, lineId) => ST.cards[rep.id + ":" + lineId] ||= { box: 0, due: null, learned: false, ok: 0, ko: 0 };
+var leavesMemo = { all: null, key: "", out: [] };
 function leaves(all, ids) {
-  const sel = ids.map((i) => all[i]);
-  return sel.filter((l) => !sel.some((o) => o !== l && (o.uci.length > l.uci.length || o.uci.length === l.uci.length && o.base.length > l.base.length) && l.uci.every((m, k) => o.uci[k] === m)));
+  const key = ids.join(",");
+  if (leavesMemo.all === all && leavesMemo.key === key) return leavesMemo.out;
+  const sel = ids.map((i) => all[i]).filter(Boolean);
+  const prefixes = /* @__PURE__ */ new Set(), maxBase = /* @__PURE__ */ new Map();
+  for (const o of sel) {
+    let k = "";
+    for (let j = 0; j < o.uci.length - 1; j++) {
+      k += (j ? " " : "") + o.uci[j];
+      prefixes.add(k);
+    }
+    const full = o.uci.join(" ");
+    maxBase.set(full, Math.max(maxBase.get(full) || 0, o.base.length));
+  }
+  const out = sel.filter((l) => {
+    const full = l.uci.join(" ");
+    return !prefixes.has(full) && l.base.length >= maxBase.get(full);
+  });
+  leavesMemo = { all, key, out };
+  return out;
 }
 function todo(rep, all) {
   const day = today();
@@ -6646,7 +6664,7 @@ async function home() {
     <div class="tr-list">${ls.map((l) => {
     const c = cardOf(rep, l.id);
     const st = !c.learned ? '<span class="tag new">Nouvelle</span>' : c.due <= today() ? '<span class="tag due">\xC0 r\xE9viser</span>' : `<span class="tag ok">Niveau ${c.box}</span>`;
-    return `<div class="tr-line" data-line="${l.id}"><div class="tr-line-txt"><div class="nm">${esc(lineName(l))}</div><div class="muted small">${esc(sanOf(l.uci, 40))}</div></div>${st}</div>`;
+    return `<div class="tr-line" data-line="${l.id}"><div class="tr-line-txt"><div class="nm">${esc(lineName(l))}</div><div class="muted small">${sanLazy(l, "uci", 40)}</div></div>${st}</div>`;
   }).join("")}</div>
     <div class="tr-sec"><span>R\xE9glages</span></div>
     ${remindHtml()}
@@ -6669,6 +6687,22 @@ async function home() {
     startLearn(rep, l, { review: cardOf(rep, l.id).learned });
   });
   bindRemind();
+  fillSan(m, all);
+}
+var sanLazy = (l, k, max) => sanMemo.has(max + "|" + l[k].join(" ")) ? esc(sanOf(l[k], max)) : `<span class="tr-san" data-l="${l.id}" data-k="${k}" data-m="${max}">\u2026</span>`;
+function fillSan(root, all) {
+  const todoEls = [...root.querySelectorAll(".tr-san")];
+  let i = 0;
+  const step2 = () => {
+    if (!root.isConnected) return;
+    const t = performance.now();
+    while (i < todoEls.length && performance.now() - t < 12) {
+      const el = todoEls[i++];
+      if (el.isConnected) el.replaceWith(sanOf(all[+el.dataset.l][el.dataset.k], +el.dataset.m));
+    }
+    if (i < todoEls.length) setTimeout(step2, 0);
+  };
+  setTimeout(step2, 0);
 }
 function remindHtml() {
   return `<div class="tr-card tr-remind">${globalThis.AndroidApp ? `<label>\u{1F514} Rappel chaque jour \xE0 <input type="time" id="trRemind" value="${ST.reminder}"></label>` : ""}
@@ -6689,7 +6723,13 @@ function bindRemind() {
     home();
   };
 }
+var sanMemo = /* @__PURE__ */ new Map();
 function sanOf(uci, max = 12) {
+  const mk = max + "|" + uci.join(" ");
+  if (!sanMemo.has(mk)) sanMemo.set(mk, sanOfRaw(uci, max));
+  return sanMemo.get(mk);
+}
+function sanOfRaw(uci, max) {
   const g = new Chess();
   const out = [];
   for (const [i, u] of uci.slice(0, max).entries()) {
@@ -6846,7 +6886,7 @@ async function pickVariants(family, focus = null) {
     <label><input type="radio" name="trCol" value="b" ${guess === "b" ? "checked" : ""}><span>\u265A Avec les Noirs</span></label></div>
     <div class="tr-sec"><span>Variantes \xE0 apprendre</span><span class="muted small" id="trCount"></span></div>
     <div class="muted small" style="margin:-4px 2px 8px">Class\xE9es selon ta chance de tomber dessus : seuls les choix de l'adversaire comptent (parties Lichess 1600+). Chaque ligne va jusqu'\xE0 la fin de la th\xE9orie.</div>
-    <div class="tr-list">${fl.map((l) => `<label class="tr-line"><input type="checkbox" value="${l.id}" ${def.has(l.id) ? "checked" : ""}><div class="tr-line-txt"><div class="nm">${esc(lineName(l))}</div><div class="muted small">${esc(sanOf(l.base, 40))} \xB7 ${Math.ceil(l.uci.length / 2)} coup${l.uci.length > 2 ? "s" : ""}</div></div>${popTag(l, fl[0])}</label>`).join("")}</div>
+    <div class="tr-list">${fl.map((l) => `<label class="tr-line"><input type="checkbox" value="${l.id}" ${def.has(l.id) ? "checked" : ""}><div class="tr-line-txt"><div class="nm">${esc(lineName(l))}</div><div class="muted small">${sanLazy(l, "base", 40)} \xB7 ${Math.ceil(l.uci.length / 2)} coup${l.uci.length > 2 ? "s" : ""}</div></div>${popTag(l, fl[0])}</label>`).join("")}</div>
     <div class="tr-sticky"><button class="btn3d" id="trSave">Apprendre cette ouverture</button></div>`;
   const count = () => {
     $2("trCount").textContent = `${m.querySelectorAll("input[type=checkbox]:checked").length} coch\xE9e(s)`;
@@ -6866,6 +6906,7 @@ async function pickVariants(family, focus = null) {
     }
   }
   count();
+  fillSan(m, all);
   $2("trBack").onclick = pickOpening;
   $2("trSave").onclick = () => {
     const ids = [...m.querySelectorAll("input[type=checkbox]:checked")].map((c) => +c.value);
@@ -7271,8 +7312,10 @@ async function init() {
   if (!$2("tab-training")) return;
   shell();
   await lines();
+  globalThis.__mark?.("variantes charg\xE9es");
   pushWidget();
-  home();
+  await home();
+  globalThis.__mark?.("entra\xEEnement affich\xE9");
 }
 globalThis.Training = { init, afterAnalysis, home, open: () => {
   document.querySelector('.tab[data-tab="training"]')?.click();
@@ -7393,7 +7436,37 @@ async function handle(msg2, send) {
   }
 }
 globalThis.MobileHost = { handle, loadOpenings, bookInfo, Chess, describe, sanFr, readJSON, writeJSON, DATA_DIR, ANALYSES_DIR, getEngine, engineInstalled, removeEngine };
+globalThis.__mark?.("programme charg\xE9");
 loadOpenings();
+globalThis.__mark?.("ouvertures charg\xE9es");
+function drawDiag() {
+  const host = document.getElementById("tab-settings");
+  if (!host) return;
+  let box = document.getElementById("diagBox");
+  if (!box) {
+    box = document.createElement("div");
+    box.id = "diagBox";
+    box.className = "tr-card";
+    host.appendChild(box);
+  }
+  let D = null;
+  try {
+    D = JSON.parse(localStorage.getItem("diag-demarrage-precedent") || "null");
+  } catch {
+  }
+  const cur = globalThis.__diag;
+  const s = (ms) => (ms / 1e3).toFixed(1).replace(".", ",") + " s";
+  const fmt = (d) => {
+    if (!d) return "\u2014";
+    const tot = d.blocks.reduce((t, b) => t + b[1], 0);
+    const big = d.blocks.slice().sort((a, b) => b[1] - a[1]).slice(0, 3).map((b) => `${s(b[1])} \xE0 ${s(b[0])}`).join(", ");
+    return d.marks.map(([n, t]) => `${n} : ${s(t)}`).join(" \xB7 ") + `<br>Page fig\xE9e en tout : ${s(tot)}${big ? " (plus longs : " + big + ")" : ""}`;
+  };
+  box.innerHTML = `<div><b>D\xE9marrage (pour me signaler une lenteur)</b><div class="muted small">Cette fois : ${fmt(cur)}</div><div class="muted small" style="margin-top:4px">Fois pr\xE9c\xE9dente : ${fmt(D)}</div></div>`;
+}
+addEventListener("click", (e) => {
+  if (e.target.closest?.(".tab[data-tab=settings]")) setTimeout(drawDiag, 0);
+});
 if (true) {
   const draw = async () => {
     const host = document.getElementById("tab-settings");
